@@ -87,7 +87,8 @@ docker pull azebka/v2raymik:latest          # the same release on Docker Hub
 ```
 
 `latest` is republished only when a release tag is pushed, so it always equals
-the `VERSION` file and the newest release here; `:edge` is the raw `main` build.
+the `VERSION` file and the newest release here. Commits on `main` are tested in
+CI but no image is published from them.
 The import pins the tag to its own version: it pulls
 `ghcr.io/zebka/v2raymik:<version>`, where `<version>` is the value in `VERSION`
 (1.3.26 for this release), so a router never runs a container the repository

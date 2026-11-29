@@ -6,8 +6,8 @@ name: build-arm-test
 #   * It runs only on workflow_dispatch and on pushes to port/armv5 — never on
 #     main and never on a v* tag, so pages.yml and the release job stay idle.
 #   * It pushes to a separate GHCR repository (v2raymik-armtest) under
-#     sha-prefixed tags and one test-arm tag. It never writes :latest, :edge,
-#     a version tag or the production image.
+#     sha-prefixed tags and one test-arm tag. It never writes :latest, a
+#     version tag or the production image.
 #   * build.yml and pages.yml are not modified by this workflow.
 on:
   workflow_dispatch:
