@@ -30,8 +30,6 @@ Platforms: `linux/amd64`, `linux/arm64`. Runs on RouterOS 7.24+ devices with the
 | --- | --- |
 | `latest` | the newest released version, and only that |
 | `1.2.0`, `1.1.2`, `1.1.1`, `1.1.0`, `1.0.1`, … | released versions, immutable, equal to the source tag |
-| `edge` | the current `main` build, for testing only |
-| `1.14.4` | the sing-box release bundled in the image |
 
 ## RouterOS quick start
 
@@ -60,8 +58,9 @@ live in **one** file in the repository.
    ```
 
    Pin a version so the image and the router scripts are a known pair, or use
-   `:latest`, which only ever moves to a new release. `:edge` is the raw `main`
-   build. The panel shows the running version under **Status → image**.
+   `:latest`, which only ever moves to a new release. Commits on `main` are
+   tested in CI but no image is published from them. The panel shows the
+   running version under **Status → image**.
 
    If the registry is not reachable from your network, the import switches to
    `https://docker.arvancloud.ir` with `azebka/v2raymik` once and logs
