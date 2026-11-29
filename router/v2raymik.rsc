@@ -49,6 +49,7 @@
 :global MikRegistryFallback
 :global MikTunMtu
 :global MikMemoryHigh
+:global MikGoMemLimit
 :global MikDnsSavedServers
 :global MikFasttrackSaved
 :global MikFasttrackSavedMark
@@ -130,6 +131,10 @@
 # it (134217728 = 128 MiB is the first value worth measuring there) rather than
 # letting the kernel OOM the container.
 :if ([:typeof $MikMemoryHigh] = "nothing") do={ :global MikMemoryHigh "268435456" }
+# Empty means "decide from MikMemoryHigh": below or at 160 MiB the Go heap
+# needs a ceiling lower than memory-high; at the 256 MiB default the image's
+# own 80MiB default is used. Set this explicitly (e.g. "48MiB") to override.
+:if ([:typeof $MikGoMemLimit] = "nothing") do={ :global MikGoMemLimit "" }
 :if ([:typeof $MikAdminPort] = "nothing") do={ :global MikAdminPort "8080" }
 :if ([:typeof $MikAdminLanPort] = "nothing") do={ :global MikAdminLanPort "8081" }
 :if ([:typeof $MikAllowContainerToLan] = "nothing") do={ :global MikAllowContainerToLan false }
@@ -442,6 +447,30 @@
   /container envs add list=$MikContainerName key=TUN_MTU value=$MikTunMtu
 } else={
   :do { /container envs set [find where list=$MikContainerName and key="TUN_MTU"] value=$MikTunMtu } on-error={}
+}
+
+# The Go runtime has its own soft ceiling (GOMEMLIMIT in entrypoint.sh). Keep
+# it below memory-high: on a 256 MB device the container ceiling is lowered to
+# 128 MiB, and a Go heap that grows into it makes the kernel OOM the whole
+# router. An explicit MikGoMemLimit wins; otherwise use 48MiB when the container
+# ceiling is at or below 160 MiB, and remove the env at the 256 MiB default so
+# the image keeps its own 80MiB default.
+:local goMemLimit ""
+:if ($MikGoMemLimit != "") do={
+  :set goMemLimit $MikGoMemLimit
+} else={
+  :if ([:tonum $MikMemoryHigh] <= 167772160) do={ :set goMemLimit "48MiB" }
+}
+:if ($goMemLimit != "") do={
+  :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] = 0) do={
+    /container envs add list=$MikContainerName key=GOMEMLIMIT value=$goMemLimit
+  } else={
+    /container envs set [find where list=$MikContainerName and key="GOMEMLIMIT"] value=$goMemLimit
+  }
+} else={
+  :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] > 0) do={
+    /container envs remove [find where list=$MikContainerName and key="GOMEMLIMIT"]
+  }
 }
 
 # The egress allowlist is gone (1.3.0): the firewall no longer filters by port

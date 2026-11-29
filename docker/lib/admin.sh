@@ -70,6 +70,10 @@ url_decode() {
         c = substr($0, i, 1)
         if (c == "%" && i + 2 <= n) {
           h = tolower(substr($0, i + 1, 2))
+          # %00 would pass NUL to sprintf("%c", 0); some awk builds truncate
+          # the C string there, dropping the rest of a path or password. Keep
+          # the escape literal instead of ever producing a NUL byte.
+          if (h == "00") { out = out "%00"; i += 2; continue }
           if (h in hex) { out = out sprintf("%c", hex[h]); i += 2; continue }
         }
         if (c == "+") { out = out " " } else { out = out c }

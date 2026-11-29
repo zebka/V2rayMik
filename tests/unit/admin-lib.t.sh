@@ -32,6 +32,10 @@ assert_eq "$(form_get 'a=1' missing)" "" "missing key"
 
 # --- url_decode backslash stays a backslash -----------------------------------
 assert_eq "$(url_decode 'a%5Cn')" "a\n" "literal backslash-n stays text"
+# A NUL can never be carried by a shell string: keep %00 literal so the tail
+# of a path or password is not lost to C-string truncation in awk.
+assert_eq "$(url_decode 'a%00b')" "a%00b" "%00 stays literal"
+assert_eq "$(url_decode 'a%00b%2Fc')" "a%00b/c" "%00 does not truncate the rest"
 
 # --- lock --------------------------------------------------------------------
 lock_release

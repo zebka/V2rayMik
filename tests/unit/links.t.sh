@@ -4,6 +4,11 @@ set -eu
 . "$(dirname "$0")/../lib/assert.sh"
 . ${APP_DIR:-/app}/lib/links.sh
 
+# A NUL can never be carried by a shell string: keep %00 literal so the tail
+# of a password or path is not lost to C-string truncation in awk.
+assert_eq "$(urldecode 'a%00b')" "a%00b" "%00 stays literal"
+assert_eq "$(urldecode '%00%2F')" "%00/" "%00 does not truncate the rest"
+
 v='vless://11111111-1111-4111-8111-111111111111@203.0.113.9:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=artoBd_EJwWzPQ-eHFGlXzO0xbaWWUSwOPfCBq0FMt8&sid=ab12&type=tcp#name'
 out=$(link_to_outbound "$v")
 assert_eq "$(printf '%s' "$out" | jq -r '.type')" "vless" "vless type"
