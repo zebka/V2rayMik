@@ -13,6 +13,7 @@
   h1 { font-size:1.1rem; margin:0; font-weight:700; }
   h2 { font-size:.85rem; margin:0; font-weight:600; text-transform:uppercase; letter-spacing:.05em; opacity:.7; }
   .muted { opacity:.6; font-size:.82rem; }
+  .dead-banner { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; border:1px solid var(--bad); border-radius:8px; padding:.5rem .7rem; margin:.6rem 0; color:var(--bad); font-weight:600; }
   .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
   .head { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; flex-wrap:wrap; margin:.9rem 0 .4rem; }
   .facts { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.88rem; }
@@ -56,6 +57,12 @@
 <body>
 <div class="head">
   <h1>V2rayMik</h1>
+</div>
+
+<div id="deadBanner" class="dead-banner" hidden>
+  <span>⚠ The active node looks dead — traffic is not passing. Test another config below and press Connect.</span>
+  <button id="notifyBtn" type="button" hidden>Notify me</button>
+  <button id="deadDismiss" type="button">Dismiss</button>
 </div>
 
 <div class="facts" id="app">

@@ -74,7 +74,13 @@ its owner has gone. The 10 MB test uses ~10 MB of traffic, the 99 MB test
   and one live `generate_204` probe through the tunnel with its latency.
   "Tun up" alone is not shown as health: a dead node keeps tun0 and the
   routes, so the probe is what separates a live process from a node that
-  passes traffic.
+  passes traffic. While the probe fails the panel keeps a red banner up,
+  marks the tab title, and — if the operator clicks "Notify me" and grants
+  permission — fires one browser notification per dead episode. The panel
+  polls the light state endpoint every 30 s for this; it never switches
+  nodes on its own, so a human still picks the replacement config. Note the
+  poll only runs while a panel tab is open (browsers throttle timers in
+  hidden tabs), which is the trade-off of keeping the server simple.
 - **Optional password**: with `MikAdminToken` set on the router, the panel
   asks for the token once per browser and sends it on every request
   (`X-Admin-Token` header). API callers also need

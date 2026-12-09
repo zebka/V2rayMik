@@ -32,3 +32,18 @@ grep -qF 'rsc_reimport' "$root2/docker/web/cgi-bin/update" \
   || fail "cgi-bin/update must report rsc_reimport"
 grep -qF 're-?import required' "$root2/docker/web/cgi-bin/update" \
   || fail "cgi-bin/update must look for the re-import marker in the release body"
+
+# Dead-node alert (option A): the panel polls the light state every 30s and
+# banners while the probe fails. It must never switch nodes on its own, and
+# the light endpoint must stay cheap (no list decode in state ?light=1).
+assert_eq "$(has 'deadBanner')" "yes" "the panel has the dead-node banner"
+assert_eq "$(has 'setInterval(refreshHealth, 30000)')" "yes" "the panel polls every 30s"
+assert_eq "$(has 'light=1')" "yes" "the poll uses the light state endpoint"
+assert_eq "$(has 'requestPermission')" "yes" "notifications are opt-in"
+grep -qF 'light=1' "$root2/docker/web/cgi-bin/state" \
+  || fail "cgi-bin/state must support the light poll"
+grep -qF 'QUERY_STRING' "$root2/docker/web/cgi-bin/state" \
+  || fail "cgi-bin/state must read the light flag from the query string"
+if grep -qF 'cgi-bin/connect' "$js"; then
+  fail "the poll must not call connect"
+fi

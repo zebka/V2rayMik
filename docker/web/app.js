@@ -11,7 +11,7 @@ const SIZE = () => localStorage.getItem("testSize") || "50";
 
 const $ = (id) => document.getElementById(id);
 
-async function api(path, body) {
+async function api(path, body, query) {
   const headers = { "X-Requested-With": "XMLHttpRequest" };
   const tok = localStorage.getItem("v2raymikToken") || "";
   if (tok) headers["X-Admin-Token"] = tok;
@@ -21,7 +21,7 @@ async function api(path, body) {
     body: new URLSearchParams(body).toString()
   };
   opt.credentials = "same-origin";
-  const res = await fetch("cgi-bin/" + path, opt);
+  const res = await fetch("cgi-bin/" + path + (query ? "?" + query : ""), opt);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) { showToken(); throw new Error("token required"); }
   return data;
@@ -153,7 +153,78 @@ function renderHealth(r) {
   }
   $("dnsState").textContent = r.dns_via_tunnel ? "through tunnel" : "not through tunnel";
   $("dnsState").className = r.dns_via_tunnel ? "ok" : "bad";
+  updateDeadBanner(r);
 }
+
+// --- dead-node alert ---------------------------------------------------------
+// The probe in /cgi-bin/state is the traffic truth: tun0 existing says
+// nothing about a dead remote node (2026-12-08). The panel polls the light
+// state every 30s and, while the probe fails, keeps a red banner up, marks
+// the tab title, and — only if the operator enabled it — fires one browser
+// notification per dead episode. Nothing switches nodes automatically.
+let deadSince = 0;
+let deadDismissed = false;
+let notifiedAt = 0;
+
+function isDead(r) {
+  return r.probe_ok === false || (!r.tun && !!r.problem);
+}
+
+function fireNotification(r) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (notifiedAt === deadSince) return;
+  notifiedAt = deadSince;
+  const n = new Notification("V2rayMik: the active node looks dead", {
+    body: (r.label || "Active node") + " is not passing traffic. Open the panel and switch configs."
+  });
+  n.onclick = () => { window.focus(); };
+}
+
+function updateDeadBanner(r) {
+  const banner = $("deadBanner");
+  if (!isDead(r)) {
+    deadSince = 0;
+    deadDismissed = false;
+    notifiedAt = 0;
+    banner.hidden = true;
+    document.title = "V2rayMik";
+    return;
+  }
+  if (!deadSince) deadSince = Date.now();
+  banner.hidden = deadDismissed;
+  document.title = "✗ Node dead — V2rayMik";
+  const btn = $("notifyBtn");
+  if ("Notification" in window && Notification.permission === "default") {
+    btn.hidden = false;
+  } else {
+    btn.hidden = true;
+    fireNotification(r);
+  }
+}
+
+$("deadDismiss").onclick = () => {
+  deadDismissed = true;
+  $("deadBanner").hidden = true;
+};
+
+$("notifyBtn").onclick = async () => {
+  if (!("Notification" in window)) return;
+  const perm = await Notification.requestPermission();
+  $("notifyBtn").hidden = true;
+  if (perm === "granted") {
+    // One notification for the episode already in progress.
+    notifiedAt = 0;
+    const r = await api("state", undefined, "light=1").catch(() => null);
+    if (r) fireNotification(r);
+  }
+};
+
+// Poll the light state: health fields only, no list re-decode on the router.
+async function refreshHealth() {
+  const r = await api("state", undefined, "light=1").catch(() => null);
+  if (r && r.ok !== false) renderHealth(r);
+}
+setInterval(refreshHealth, 30000);
 
 function setBusy(b) {
   BUSY = b;

@@ -12,6 +12,10 @@
   or exit country.
 - Panel Health shows the pinned endpoint and one live `generate_204` probe
   through the tunnel (code and latency) instead of only "tun exists".
+- Dead-node alert in the panel: it polls the light state every 30 s and,
+  while the probe fails, shows a red banner, marks the tab title and offers
+  one opt-in browser notification per episode. It never switches nodes
+  automatically.
 - sing-box JSON profiles and Clash subscriptions are accepted: both are
   translated to share links on load, so Test and Connect work unchanged.
 - AnyTLS share links (`anytls://`) parse to a sing-box outbound.
