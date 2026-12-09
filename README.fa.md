@@ -7,10 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![English](https://img.shields.io/badge/readme-english-0a7)](README.md)
 
-```
-دستگاه LAN ──► RouterOS ──► veth ──► کانتینر (Xray / sing-box) ──► نود شما ──► اینترنت
-                   └─ ترافیکِ انتخاب‌شده ──► جدول mik-tunnel (مسدود هنگام قطع تونل)
-```
+![مسیر بسته: دستگاه LAN → RouterOS → کانتینر v2raymik → نود شما → اینترنت؛ ترافیک انتخاب‌شده به جدول mik-tunnel می‌رود که هنگام قطع تونل مسدود است](docs/images/overview.jpg)
 
 ## نصب سریع
 
@@ -26,7 +23,7 @@
 
 ## حذف
 
-حالت `uninstall` را تنظیم و دوباره ایمپورت کنید. اسکریپت کانتینر، veth، جدول، مسیرها و قوانینی را که ساخته حذف می\u200cکند و `MikMode` را برای نصب دوباره تنظیم می\u200cکند.
+حالت `uninstall` را تنظیم و دوباره ایمپورت کنید. اسکریپت کانتینر، veth، جدول، مسیرها و قوانینی را که ساخته حذف می‌کند و `MikMode` را برای نصب دوباره تنظیم می‌کند.
 
 ```rsc
 :global MikMode "uninstall"
@@ -42,9 +39,18 @@
 | `all` | LAN و ترافیک خود روتر، رفتار پیش‌فرض 1.3.x | از تونل عبور می‌کند |
 | `manual` | هیچ قانونی به طور خودکار، قوانین خودتان را می‌نویسید | دستنخورده |
 
+## نسخه‌ها و پروتکل‌ها
+
+| موتور | نسخه | پروتکل‌ها |
+| --- | --- | --- |
+| sing-box | 1.14.4 | VLESS، VMess، Trojan، Shadowsocks، Hysteria2، TUIC |
+| Xray | 26.11.9 | VLESS، VMess، Trojan برای لینک‌هایی که به `xhttp`/`splithttp` یا VLESS `encryption=…` نیاز دارند |
+
+ترنسپورت‌ها: TCP، WebSocket، gRPC و HTTPUpgrade؛ `xhttp`/`splithttp` از طریق Xray اجرا می‌شوند. TLS و REALITY روی هر دو موتور کار می‌کنند. هر بار یک نود فعال است و پنل موتور را از روی لینک انتخاب می‌کند. این نسخه‌ها همان‌هایی هستند که در انتشار فعلی پین شده‌اند ([`build.yml`](.github/workflows/build.yml))؛ توضیح اینکه کدام لینک با کدام موتور می‌رود در [architecture](docs/architecture.md) است.
+
 ## مستندات
 
-- `docs/install.md`: نصب، ارتقا، side-load، آینه\u200cها و rollback
+- `docs/install.md`: نصب، ارتقا، side-load، آینه‌ها و rollback
 - `docs/panel.md`: صفحه LAN، سابسکریپشن، تست و سوییچ نود
 - `docs/architecture.md`: مسیر بسته و موتورها
 - `docs/troubleshooting.md`: خرابی‌های معمول و راه‌حل

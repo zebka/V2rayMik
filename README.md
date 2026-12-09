@@ -7,10 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![فارسی](https://img.shields.io/badge/readme-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-0a7)](README.fa.md)
 
-```
-LAN device ──► RouterOS ──► veth ──► container (Xray / sing-box) ──► your node ──► Internet
-                   └─ selected traffic ──► mik-tunnel table (fail-closed)
-```
+![Packet flow: LAN device → RouterOS → v2raymik container → your node → Internet, with selected traffic sent to the fail-closed mik-tunnel table](docs/images/overview.jpg)
 
 ## Quick Install
 
@@ -41,6 +38,15 @@ Set the mode to `uninstall` and re-import. The script removes the container, vet
 | `list` | only the IPs in `mik-clients` (editable live in Winbox) | stays on the main table |
 | `all` | LAN and router output, the 1.3.x default | tunneled |
 | `manual` | nothing automatically, you write your own rules | untouched |
+
+## Versions and protocols
+
+| Engine | Version | Protocols |
+| --- | --- | --- |
+| sing-box | 1.14.4 | VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC |
+| Xray | 26.11.9 | VLESS, VMess, Trojan for links that need `xhttp`/`splithttp` or VLESS `encryption=…` |
+
+Transports: TCP, WebSocket, gRPC, HTTPUpgrade; `xhttp`/`splithttp` run through Xray. TLS and REALITY work on both engines. One node is active at a time and the panel picks the engine from the link. These are the versions pinned in the current release ([`build.yml`](.github/workflows/build.yml)); [architecture](docs/architecture.md) explains which link goes to which engine.
 
 ## Docs
 
