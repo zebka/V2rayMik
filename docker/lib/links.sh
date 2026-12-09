@@ -73,6 +73,7 @@ link_to_outbound() {
     vmess) link_vmess "$body" ;;
     hysteria2|hy2) link_hysteria2 "$body" "$query" ;;
     tuic) link_tuic "$body" "$query" ;;
+    anytls) link_anytls "$body" "$query" ;;
     *) link_fail "unsupported-link: $scheme" ;;
   esac
 }
@@ -349,4 +350,26 @@ link_tuic() {
     --arg cc "${cc:-bbr}" \
     '{type:"tuic", tag:"proxy", server:$addr, server_port:$port,
       uuid:$id, password:$pass, tls:$tls, congestion_control:$cc}'
+}
+
+# anytls://password@host:port?sni=…&insecure=1&fp=chrome&alpn=h2
+# AnyTLS is TLS-wrapped like trojan and sing-box speaks it natively, so it
+# stays on the sing-box path (engine_of_link defaults everything that is not
+# xhttp/encryption to sing-box).
+link_anytls() {
+  split_userinfo "$1"
+  split_host_port "$1"
+  pass=$(urldecode "$USERINFO")
+  [ -n "$pass" ] || link_fail "bad-link: anytls has no password"
+
+  sni=$(qs "$2" sni)
+  [ -n "$sni" ] || sni=$(qs "$2" host)
+  insecure=$(qs "$2" insecure)
+  [ -n "$insecure" ] || insecure=$(qs "$2" allowInsecure)
+
+  jq -cn \
+    --arg addr "$HOST" --argjson port "$PORT" --arg pass "$pass" \
+    --argjson tls "$(tls_settings "$sni" "$insecure" "$(qs "$2" fp)" "" "" "$(qs "$2" alpn)" "")" \
+    '{type:"anytls", tag:"proxy", server:$addr, server_port:$port,
+      password:$pass, tls:$tls}'
 }

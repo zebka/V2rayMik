@@ -81,7 +81,7 @@ removed by the uninstall path only if this project created it.
 
 ```
 sing-box (owns tun0)
-  └── node type            ──┬─ vless/vmess/trojan/ss/hysteria2/tuic, REALITY,
+  └── node type            ──┬─ vless/vmess/trojan/ss/hysteria2/tuic/anytls, REALITY,
                               │  ws/grpc/httpupgrade          →  sing-box outbound
                               └─  (xhttp|splithttp) or vless encryption=…
                                                                 →  SOCKS 127.0.0.1:10810 → xray → node
@@ -210,6 +210,5 @@ RSS on the reference device. Throughput numbers are in `benchmarks.md`.
 - Upload throughput, multi-stream and reboot-recovery tests on the full-tunnel
   build.
 - Live runs of Xray nodes on hardware.
-- Consume a provider's sing-box JSON subscription (\?format=json\) directly.
 - Per-node "last worked at" memory, so the panel can rank nodes by history.
 - Per-user connect/disconnect accounting (not a goal for this release series).

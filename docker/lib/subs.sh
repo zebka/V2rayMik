@@ -30,6 +30,202 @@ subs_entry() {
   printf '%s|%s|%s|%s' "$label" "$proto" "$addr" "$port"
 }
 
+# subs_json_to_links <file> — a sing-box JSON profile becomes share links, one
+# per line. The panel pipeline is link-based (index = raw line number), so a
+# JSON profile has to be translated to links here rather than consumed as
+# objects. Only outbounds with every field the link needs survive; direct,
+# block, selector and urltest entries have no server or no place in a link.
+subs_json_to_links() {
+  jq -r '
+    def u: @uri;
+    def tagof: (.tag // ((.type // "?") + " " + (.server // "")));
+    def tlsq:
+      (if .tls.reality.enabled then "security=reality&pbk=\(.tls.reality.public_key // "" | u)&sid=\(.tls.reality.short_id // "" | u)"
+       elif .tls.enabled then "security=tls" else "security=none" end)
+      + (if (.tls.server_name // "") != "" then "&sni=\(.tls.server_name | u)" else "" end)
+      + (if .tls.insecure then "&insecure=1" else "" end)
+      + (if (.tls.utls.fingerprint // "") != "" then "&fp=\(.tls.utls.fingerprint)" else "" end)
+      + (if (.tls.alpn // null) != null then "&alpn=\(.tls.alpn | join(",") | u)" else "" end);
+    def trq:
+      "type=\(.transport.type // "tcp")"
+      + (if (.transport.path // "") != "" then "&path=\(.transport.path | u)" else "" end)
+      + (if ((.transport.host // .transport.headers.Host[0] // "") != "") then "&host=\((.transport.host // .transport.headers.Host[0]) | u)" else "" end)
+      + (if (.transport.service_name // "") != "" then "&serviceName=\(.transport.service_name | u)" else "" end);
+    .outbounds[]?
+    | select(.server != null and .server_port != null)
+    | tagof as $tag
+    | if .type == "vless" and .uuid then
+        "vless://\(.uuid | u)@\(.server):\(.server_port)?\(tlsq)&\(trq)&flow=\(.flow // "" | u)#\($tag | u)"
+      elif .type == "vmess" and .uuid then
+        "vmess://\(({v:"2", ps:$tag, add:.server, port:(.server_port | tostring), id:.uuid,
+                     scy:(.security // "auto"), net:(.transport.type // "tcp"),
+                     host:(.transport.host // .transport.headers.Host[0] // ""),
+                     path:(.transport.path // .transport.service_name // ""),
+                     tls:(if .tls.enabled or .tls.reality.enabled then "tls" else "" end),
+                     sni:(.tls.server_name // ""),
+                     alpn:((.tls.alpn // []) | join(","))} | @json | @base64))"
+      elif .type == "trojan" and .password then
+        "trojan://\(.password | u)@\(.server):\(.server_port)?\(tlsq)&\(trq)#\($tag | u)"
+      elif .type == "shadowsocks" and .method and .password then
+        "ss://\((.method + ":" + .password) | @base64)@\(.server):\(.server_port)#\($tag | u)"
+      elif .type == "hysteria2" and .password then
+        "hysteria2://\(.password | u)@\(.server):\(.server_port)?\(tlsq)"
+        + (if .obfs then "&obfs=\(.obfs.type)&obfs-password=\(.obfs.password // "" | u)" else "" end)
+        + "#\($tag | u)"
+      elif .type == "tuic" and .uuid and .password then
+        "tuic://\(.uuid | u):\(.password | u)@\(.server):\(.server_port)?\(tlsq)&congestion_control=\(.congestion_control // "bbr")#\($tag | u)"
+      elif .type == "anytls" and .password then
+        "anytls://\(.password | u)@\(.server):\(.server_port)?\(tlsq)#\($tag | u)"
+      else empty
+      end
+  ' "$1" 2>/dev/null
+}
+
+# uri_enc <string> — percent-encode one field for a generated link.
+uri_enc() {
+  jq -rn --arg v "$1" '$v | @uri' 2>/dev/null
+}
+
+# subs_clash_to_links <file> — the common Clash `proxies:` subset becomes
+# share links. This is a deliberately small line parser (the image has no YAML
+# library): flat keys plus one level of reality-opts/ws-opts/grpc-opts.
+# Flow-style maps and anchors are not understood and simply yield no link.
+subs_clash_to_links() {
+  awk '
+    function clean(v) {
+      sub(/[ \t]+$/, "", v)
+      if ((substr(v,1,1) == "\"" && substr(v,length(v),1) == "\"") || \
+          (substr(v,1,1) == "\047" && substr(v,length(v),1) == "\047")) v = substr(v, 2, length(v)-2)
+      return v
+    }
+    function flush() {
+      if (name != "" && type != "" && server != "" && port != "") {
+        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
+          name, type, server, port, uuid, password, cipher, network, servername, \
+          fp, flow, tlsopt, pubkey, shortid, skip, path, hosth, svc, obfs, obfspass
+      }
+      name=""
+    }
+    function reset() {
+      name=""; type=""; server=""; port=""; uuid=""; password=""; cipher=""
+      network="tcp"; servername=""; fp=""; flow=""; tlsopt=""; pubkey=""; shortid=""
+      skip=""; path=""; hosth=""; svc=""; obfs=""; obfspass=""; section=""; base=-1
+    }
+    BEGIN { inp=0; reset() }
+    /^proxies:/ { inp=1; next }
+    inp && /^[^ \t]/ { flush(); inp=0; next }
+    !inp { next }
+    /^[ \t]*-[ \t]/ {
+      flush(); reset()
+      # the proxy keys sit two columns right of the dash; that indent is the
+      # base level everything else is measured against (usually 4 spaces)
+      base=0
+      while (substr($0, base+1, 1) == " ") base++
+      base += 2
+      line=$0
+      sub(/^[ \t]*-[ \t]*/, "", line)
+      if (line ~ /^[A-Za-z_-]+:/) {
+        k=line; sub(/:.*/, "", k); v=line; sub(/^[^:]*:[ \t]*/, "", v); v=clean(v)
+        if (k=="name") name=v; else if (k=="type") type=v; else if (k=="server") server=v
+        else if (k=="port") port=v; else if (k=="uuid") uuid=v
+      }
+      next
+    }
+    {
+      line=$0
+      ind=0
+      while (substr(line, ind+1, 1) == " ") ind++
+      rest=substr(line, ind+1)
+      colon=index(rest, ":")
+      if (colon == 0) next
+      k=substr(rest, 1, colon-1)
+      v=substr(rest, colon+1)
+      sub(/^[ \t]+/, "", v)
+      v=clean(v)
+      if (ind == base) {
+        section=""
+        if (k=="reality-opts" || k=="ws-opts" || k=="grpc-opts") { section=k; next }
+        if (k=="name") name=v; else if (k=="type") type=v; else if (k=="server") server=v
+        else if (k=="port") port=v; else if (k=="uuid") uuid=v; else if (k=="password") password=v
+        else if (k=="cipher") cipher=v; else if (k=="network") network=v
+        else if (k=="servername" || k=="sni") servername=v
+        else if (k=="client-fingerprint") fp=v; else if (k=="flow") flow=v
+        else if (k=="tls") tlsopt=v; else if (k=="skip-cert-verify") skip=v
+        else if (k=="obfs") obfs=v; else if (k=="obfs-password") obfspass=v
+      } else if (section=="reality-opts") {
+        if (k=="public-key") pubkey=v; else if (k=="short-id") shortid=v
+      } else if (section=="ws-opts") {
+        if (k=="path") path=v; else if (k=="Host") hosth=v
+      } else if (section=="grpc-opts") {
+        if (k=="grpc-service-name") svc=v
+      }
+    }
+    END { flush() }
+  ' "$1" 2>/dev/null | while IFS="$(printf '\037')" read -r name type server port uuid password cipher network servername fp flow tlsopt pubkey shortid skip path hosth svc obfs obfspass; do
+    [ -n "$server" ] && [ -n "$port" ] || continue
+    label=$(uri_enc "$name")
+    sni=$servername
+    [ -n "$sni" ] || sni=$server
+    case "$type" in
+      vless)
+        if [ -n "$pubkey" ]; then
+          printf 'vless://%s@%s:%s?security=reality&sni=%s&pbk=%s&sid=%s&type=%s' \
+            "$(uri_enc "$uuid")" "$server" "$port" "$(uri_enc "$sni")" "$(uri_enc "$pubkey")" "$(uri_enc "$shortid")" "$network"
+        elif [ "$tlsopt" = "true" ]; then
+          printf 'vless://%s@%s:%s?security=tls&sni=%s&type=%s' \
+            "$(uri_enc "$uuid")" "$server" "$port" "$(uri_enc "$sni")" "$network"
+        else
+          printf 'vless://%s@%s:%s?type=%s' "$(uri_enc "$uuid")" "$server" "$port" "$network"
+        fi
+        [ -n "$fp" ] && printf '&fp=%s' "$(uri_enc "$fp")"
+        [ -n "$flow" ] && printf '&flow=%s' "$(uri_enc "$flow")"
+        [ -n "$path" ] && printf '&path=%s' "$(uri_enc "$path")"
+        [ -n "$hosth" ] && printf '&host=%s' "$(uri_enc "$hosth")"
+        [ -n "$svc" ] && printf '&serviceName=%s' "$(uri_enc "$svc")"
+        printf '#%s\n' "$label"
+        ;;
+      vmess)
+        jq -cn --arg ps "$name" --arg add "$server" --argjson port "$port" \
+          --arg id "$uuid" --arg net "$network" --arg host "$hosth" --arg path "$path" \
+          --arg tls "$tlsopt" --arg sni "$sni" \
+          '{v:"2",ps:$ps,add:$add,port:($port|tostring),id:$id,scy:"auto",net:$net,host:$host,path:$path,
+            tls:(if $tls=="true" then "tls" else "" end),sni:$sni,alpn:""} | @json | @base64' \
+          | sed 's/^/vmess:\/\//' | tr -d '\n'
+        printf '#%s\n' "$label"
+        ;;
+      trojan)
+        printf 'trojan://%s@%s:%s?security=tls&sni=%s&type=%s' \
+          "$(uri_enc "$password")" "$server" "$port" "$(uri_enc "$sni")" "$network"
+        [ "$skip" = "true" ] && printf '&allowInsecure=1'
+        [ -n "$path" ] && printf '&path=%s' "$(uri_enc "$path")"
+        [ -n "$hosth" ] && printf '&host=%s' "$(uri_enc "$hosth")"
+        [ -n "$svc" ] && printf '&serviceName=%s' "$(uri_enc "$svc")"
+        printf '#%s\n' "$label"
+        ;;
+      ss|shadowsocks)
+        printf 'ss://%s@%s:%s#%s\n' \
+          "$(printf '%s:%s' "$cipher" "$password" | base64 | tr -d '\n')" "$server" "$port" "$label"
+        ;;
+      hysteria2|hy2)
+        printf 'hysteria2://%s@%s:%s?sni=%s' "$(uri_enc "$password")" "$server" "$port" "$(uri_enc "$sni")"
+        [ "$skip" = "true" ] && printf '&insecure=1'
+        [ -n "$obfs" ] && printf '&obfs=%s&obfs-password=%s' "$(uri_enc "$obfs")" "$(uri_enc "$obfspass")"
+        printf '#%s\n' "$label"
+        ;;
+      tuic)
+        printf 'tuic://%s:%s@%s:%s?sni=%s' "$(uri_enc "$uuid")" "$(uri_enc "$password")" "$server" "$port" "$(uri_enc "$sni")"
+        [ "$skip" = "true" ] && printf '&allow_insecure=1'
+        printf '#%s\n' "$label"
+        ;;
+      anytls)
+        printf 'anytls://%s@%s:%s?sni=%s' "$(uri_enc "$password")" "$server" "$port" "$(uri_enc "$sni")"
+        [ "$skip" = "true" ] && printf '&insecure=1'
+        printf '#%s\n' "$label"
+        ;;
+    esac
+  done
+}
+
 # subs_decode <raw-file> — one link per line, whatever the payload shape.
 # Only the non-link branch is base64. That branch normalises URL-safe
 # alphabets and restores missing padding, because subscription services
@@ -37,6 +233,19 @@ subs_entry() {
 subs_decode() {
   raw=$1
   head=$(head -c 200 "$raw" 2>/dev/null | tr -d '\r\n')
+  trimmed=$(printf '%s' "$head" | sed 's/^[[:space:]]*//')
+  # JSON (sing-box profile) and Clash YAML are translated to links first; the
+  # rest of the pipeline only understands one link per line.
+  case "$trimmed" in
+    '{'*)
+      subs_json_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$'
+      return 0
+      ;;
+  esac
+  if head -c 4000 "$raw" 2>/dev/null | grep -q '^proxies:'; then
+    subs_clash_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$'
+    return 0
+  fi
   case "$head" in
     *://*) cat "$raw" ;;
     *) {
@@ -109,7 +318,10 @@ subs_reject_reason() {
       printf 'the subscription returned a web page, not configs (a block or login page?)'
       ;;
     *'"outbounds"'*|*'"inbounds"'*|*'"route"'*)
-      printf 'that link is a sing-box JSON profile, not a list of links; pick the v2ray/links subscription in the provider panel'
+      printf 'that sing-box JSON profile has no outbound this panel can use (needs server, port and credentials)'
+      ;;
+    *proxies:*)
+      printf 'that Clash subscription yielded no usable proxies'
       ;;
     *)
       lines=$(subs_decode "$raw" 2>/dev/null | grep -c '' || true)

@@ -44,6 +44,7 @@
 :global MikRegistryUrl
 :global MikAdminPort
 :global MikAdminLanPort
+:global MikAdminToken
 :global MikAllowContainerToLan
 :global MikBridge
 :global MikRegistryFallback
@@ -125,6 +126,12 @@
 :if ([:typeof $MikTunMtu] = "nothing") do={ :global MikTunMtu "1400" }
 :if ([:typeof $MikAdminPort] = "nothing") do={ :global MikAdminPort "8080" }
 :if ([:typeof $MikAdminLanPort] = "nothing") do={ :global MikAdminLanPort "8081" }
+# Optional panel password. Empty (the default) means no password: anyone on
+# the LAN can use the panel, which is the documented trade-off. Set a token
+# only if your LAN has guests you do not trust with node switching; the panel
+# then asks for it once per browser. Changing it takes effect after the next
+# container restart (/container restart v2raymik).
+:if ([:typeof $MikAdminToken] = "nothing") do={ :global MikAdminToken "" }
 :if ([:typeof $MikAllowContainerToLan] = "nothing") do={ :global MikAllowContainerToLan false }
 :if ([:typeof $MikBridge] = "nothing") do={ :global MikBridge "containers" }
 :if ([:typeof $MikMode] = "nothing") do={ :global MikMode "install" }
@@ -435,6 +442,20 @@
   /container envs add list=$MikContainerName key=TUN_MTU value=$MikTunMtu
 } else={
   :do { /container envs set [find where list=$MikContainerName and key="TUN_MTU"] value=$MikTunMtu } on-error={}
+}
+
+# Optional panel password (MikAdminToken above). Empty removes the env again,
+# so clearing the global returns the panel to the documented no-password mode.
+:if ([:len $MikAdminToken] > 0) do={
+  :if ([:len [/container envs find where list=$MikContainerName and key="ADMIN_TOKEN"]] = 0) do={
+    /container envs add list=$MikContainerName key=ADMIN_TOKEN value=$MikAdminToken
+  } else={
+    :do { /container envs set [find where list=$MikContainerName and key="ADMIN_TOKEN"] value=$MikAdminToken } on-error={}
+  }
+} else={
+  :if ([:len [/container envs find where list=$MikContainerName and key="ADMIN_TOKEN"]] > 0) do={
+    /container envs remove [find where list=$MikContainerName and key="ADMIN_TOKEN"]
+  }
 }
 
 # The egress allowlist is gone (1.3.0): the firewall no longer filters by port

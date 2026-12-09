@@ -33,3 +33,10 @@ assert_eq "$(has '/data/state.json')" "yes" "the configured-node check is presen
 assert_eq "$(has 'exit 0; fi;')" "yes" "an unconfigured container passes the healthcheck"
 assert_eq "$(has '! env | grep -q ^NODE_LINK=.')" "yes" "the environment node link is checked too"
 assert_eq "$(has '/etc/sing-box/outbound.json')" "yes" "the outbound file is checked too"
+
+# The panel password is opt-in: empty by default (no password), and when set it
+# reaches the container as ADMIN_TOKEN. Clearing it removes the env again so
+# an install can go back to the documented no-password mode.
+assert_eq "$(has ':global MikAdminToken ""')" "yes" "the panel password is empty by default"
+assert_eq "$(has 'key=ADMIN_TOKEN')" "yes" "ADMIN_TOKEN is set on the container when configured"
+assert_eq "$(has 'value=$MikAdminToken')" "yes" "ADMIN_TOKEN takes the knob's value"

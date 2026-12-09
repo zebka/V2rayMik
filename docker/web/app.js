@@ -12,15 +12,31 @@ const SIZE = () => localStorage.getItem("testSize") || "50";
 const $ = (id) => document.getElementById(id);
 
 async function api(path, body) {
-  const opt = body === undefined ? {} : {
+  const headers = { "X-Requested-With": "XMLHttpRequest" };
+  const tok = localStorage.getItem("v2raymikToken") || "";
+  if (tok) headers["X-Admin-Token"] = tok;
+  const opt = body === undefined ? { headers } : {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body).toString()
   };
   opt.credentials = "same-origin";
   const res = await fetch("cgi-bin/" + path, opt);
-  return res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { showToken(); throw new Error("token required"); }
+  return data;
 }
+
+function showToken() {
+  $("tokenRow").hidden = false;
+  $("testMsg").textContent = "Admin token required — enter it below.";
+}
+
+$("tokenSave").onclick = () => {
+  localStorage.setItem("v2raymikToken", $("tokenInput").value.trim());
+  $("tokenRow").hidden = true;
+  load().catch(() => { $("testMsg").textContent = "panel failed to load"; });
+};
 
 $("subForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -48,14 +64,46 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function buildFilterOptions() {
+  const fill = (el, values, allLabel) => {
+    const cur = el.value;
+    el.innerHTML = '<option value="">' + allLabel + "</option>";
+    values.forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      el.append(o);
+    });
+    if (values.includes(cur)) el.value = cur;
+  };
+  fill($("filterProto"), [...new Set(ENTRIES.map((e) => e.proto).filter(Boolean))].sort(), "All protocols");
+  fill($("filterCountry"),
+    [...new Set(Object.values(TESTED).map((r) => r.country).filter(Boolean))].sort(), "All countries");
+}
+
 function renderRows() {
   const box = $("rows");
   if (!ENTRIES.length) {
+    $("filterCount").textContent = "";
     box.innerHTML = '<p class="muted">No configs yet.</p>';
     return;
   }
+  buildFilterOptions();
+  const q = ($("filterText").value || "").trim().toLowerCase();
+  const proto = $("filterProto").value;
+  const country = $("filterCountry").value;
+  const list = ENTRIES.filter((e) => {
+    if (proto && e.proto !== proto) return false;
+    if (country && (!TESTED[e.i] || TESTED[e.i].country !== country)) return false;
+    if (q && !(e.label + " " + e.host).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $("filterCount").textContent = list.length + " shown of " + ENTRIES.length;
+  if (!list.length) {
+    box.innerHTML = '<p class="muted">No configs match the filter.</p>';
+    return;
+  }
   box.innerHTML = "";
-  ENTRIES.forEach((e) => {
+  list.forEach((e) => {
     const res = TESTED[e.i] || {};
     let delay = "not tested";
     if (res.code === 204) delay = '<span class="ok">✓ ' + (res.ms || 0) + " ms</span>";
@@ -93,6 +141,16 @@ function renderRows() {
 function renderHealth(r) {
   $("problemState").textContent = r.problem || "none";
   $("problemState").className = r.problem ? "bad" : "ok";
+  $("endpointState").textContent = r.endpoint_ip
+    ? r.endpoint_ip + (r.endpoint_port ? ":" + r.endpoint_port : "") : "—";
+  const probe = $("probeState");
+  if (r.probe_ok === null || r.probe_ok === undefined) {
+    probe.textContent = "—"; probe.className = "";
+  } else if (r.probe_ok) {
+    probe.textContent = "ok · " + (r.probe_ms || 0) + " ms"; probe.className = "ok";
+  } else {
+    probe.textContent = "failed"; probe.className = "bad";
+  }
   $("dnsState").textContent = r.dns_via_tunnel ? "through tunnel" : "not through tunnel";
   $("dnsState").className = r.dns_via_tunnel ? "ok" : "bad";
 }
@@ -137,6 +195,10 @@ async function testOne(i) {
 $("testSize").value = SIZE();
 $("testSize").onchange = (e) => localStorage.setItem("testSize", e.target.value);
 
+$("filterText").addEventListener("input", renderRows);
+$("filterProto").addEventListener("change", renderRows);
+$("filterCountry").addEventListener("change", renderRows);
+
 async function connect(i) {
   const e = ENTRIES.find((x) => x.i === i);
   if (!e) return;
@@ -155,13 +217,25 @@ async function connect(i) {
   }
 }
 
-function showRepull(latest) {
+function showRepull(latest, rscNeeded) {
   // A bare repull keeps the container's current remote-image, so it can come
   // back with the old release. Name the new image first, then repull.
   const target = "[find where name=\"" + CONTAINER_NAME + "\"]";
-  const cmd = "# If you use the Docker Hub mirror, set remote-image=azebka/v2raymik:" + latest + " instead.\n" +
+  let cmd = "# If you use the Docker Hub mirror, set remote-image=azebka/v2raymik:" + latest + " instead.\n" +
     "/container set " + target + " remote-image=ghcr.io/zebka/v2raymik:" + latest + "\n" +
     "/container/repull " + target;
+  const msg = $("rscMsg");
+  if (rscNeeded) {
+    // This release changes the RouterOS side too. A repull alone keeps the
+    // old router settings, so the import line is part of the update, and the
+    // panel says so instead of letting the operator find out from a dead node.
+    msg.textContent = "This release also changes the RouterOS script — run the import line too, an image update alone is not enough.";
+    msg.hidden = false;
+    cmd += "\n# The RouterOS script changed in this release — import it as well:\n" +
+      '/tool fetch url="https://raw.githubusercontent.com/zebka/V2rayMik/v' + latest + '/router/v2raymik.rsc" dst-path=v2raymik.rsc; /import file-name=v2raymik.rsc';
+  } else {
+    msg.hidden = true;
+  }
   $("repullBox").textContent = "# v" + latest + ": run this on the router\n" + cmd;
   $("repullBox").hidden = false;
   $("repullWrap").hidden = false;
@@ -190,7 +264,7 @@ $("checkUpdate").onclick = async () => {
     } else if (r.update) {
       msg.className = "update-note new";
       msg.textContent = "New release " + r.latest + " is out (you run " + r.current + "). Run this on the router:";
-      showRepull(r.latest);
+      showRepull(r.latest, r.rsc_reimport);
     } else {
       msg.textContent = "You run the newest release (" + r.current + ").";
     }

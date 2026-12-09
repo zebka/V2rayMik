@@ -62,8 +62,37 @@ assert_eq "$(subs_count "$D/missing.txt")" "0" "missing file counts zero"
 printf '%s\n' '<html><body>login</body></html>' > "$D/page.html"
 assert_match "$(subs_reject_reason "$D/page.html")" "web page" "an HTML answer is named"
 
-# a sing-box profile is a valid subscription this panel cannot eat; saying so
-# stops the hunt for a bug that is a wrong link.
+# --- sing-box JSON profile ---------------------------------------------------
+# A provider's sing-box JSON subscription is translated to share links here,
+# because the rest of the panel (test/connect by line index) is link-based.
+cat > "$D/good.json" <<'JSON'
+{
+  "outbounds": [
+    { "type": "vless", "tag": "JSON VLESS", "server": "203.0.113.9", "server_port": 443,
+      "uuid": "11111111-1111-4111-8111-111111111111",
+      "tls": { "enabled": true, "server_name": "json.test", "insecure": false,
+               "utls": { "enabled": true, "fingerprint": "firefox" } },
+      "transport": { "type": "ws", "path": "/wsx", "headers": { "Host": ["cdn.test"] } } },
+    { "type": "shadowsocks", "tag": "JSON SS", "server": "198.51.100.7", "server_port": 8388,
+      "method": "aes-256-gcm", "password": "pw" },
+    { "type": "direct", "tag": "direct" }
+  ],
+  "route": { "final": "proxy" }
+}
+JSON
+assert_eq "$(subs_decode "$D/good.json" | wc -l | tr -d ' ')" "2" "JSON profile yields its usable outbounds only"
+out=$(subs_list "$D/good.json")
+printf '%s' "$out" | jq -e '.entries | length == 2' >/dev/null || fail "JSON list must have 2 entries"
+printf '%s' "$out" | jq -e '.entries[0].label == "JSON VLESS"' >/dev/null || fail "JSON label from the tag"
+printf '%s' "$out" | jq -e '.entries[0].proto == "vless"' >/dev/null || fail "JSON vless proto"
+printf '%s' "$out" | grep -q '11111111' && fail "JSON list leaked a UUID"
+# the translated link must come back through the normal parser intact
+jlink=$(subs_decode "$D/good.json" | sed -n 1p)
+assert_eq "$(link_to_outbound "$jlink" | jq -r '.transport.path')" "/wsx" "JSON ws path survives translation"
+assert_eq "$(link_to_outbound "$jlink" | jq -r '.tls.utls.fingerprint')" "firefox" "JSON fingerprint survives translation"
+
+# a profile whose outbounds have no credentials yields nothing, and the
+# rejection message names the JSON instead of blaming the provider.
 cat > "$D/profile.json" <<'JSON'
 {
   "dns": { "final": "local-dns" },
@@ -71,10 +100,9 @@ cat > "$D/profile.json" <<'JSON'
   "outbounds": [ { "type": "vless", "server": "203.0.113.9", "server_port": 443 } ]
 }
 JSON
+assert_eq "$(subs_count "$D/profile.json")" "0" "credentialless JSON profile yields nothing"
 assert_match "$(subs_reject_reason "$D/profile.json")" "sing-box JSON profile" \
-  "a sing-box profile is named, not called broken"
-assert_match "$(subs_reject_reason "$D/profile.json")" "v2ray/links" \
-  "the profile message says what to use instead"
+  "an unusable sing-box profile is named, not called broken"
 
 assert_eq "$(subs_reject_reason "$D/missing.txt")" "the subscription was empty" \
   "a missing file is called empty"
@@ -95,3 +123,56 @@ printf '%s' "$out" | jq -e '.entries | length == 4' >/dev/null || fail 'mixed li
 printf '%s' "$out" | jq -e '.entries[0].engine == "xray"' >/dev/null || fail 'xhttp row must be tagged xray'
 printf '%s' "$out" | jq -e '.entries[1].engine == "sing-box"' >/dev/null || fail 'vless/tcp row must be tagged sing-box'
 printf '%s' "$out" | jq -e '.entries[2].engine == "sing-box"' >/dev/null || fail 'hysteria2 row must be tagged sing-box'
+
+# --- Clash YAML --------------------------------------------------------------
+cat > "$D/clash.yaml" <<'YAML'
+mixed-port: 7890
+proxies:
+  - name: Clash VLESS
+    type: vless
+    server: 203.0.113.9
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111111
+    network: ws
+    tls: true
+    servername: clash.test
+    client-fingerprint: chrome
+    ws-opts:
+      path: /clashws
+      headers:
+        Host: cdn.test
+  - name: "Clash HY2"
+    type: hysteria2
+    server: 198.51.100.7
+    port: 22001
+    password: secret
+    sni: hy.test
+    skip-cert-verify: true
+    obfs: salamander
+    obfs-password: guard
+  - name: Clash Reality
+    type: vless
+    server: 192.0.2.5
+    port: 8443
+    uuid: 22222222-2222-4222-8222-222222222222
+    network: tcp
+    tls: true
+    reality-opts:
+      public-key: pubkey123
+      short-id: ab12
+proxy-groups:
+  - name: Proxy
+    type: select
+YAML
+assert_eq "$(subs_decode "$D/clash.yaml" | wc -l | tr -d ' ')" "3" "Clash yields its proxies only"
+out=$(subs_list "$D/clash.yaml")
+printf '%s' "$out" | jq -e '.entries | length == 3' >/dev/null || fail "Clash list must have 3 entries"
+printf '%s' "$out" | jq -e '.entries[0].label == "Clash VLESS"' >/dev/null || fail "Clash label"
+printf '%s' "$out" | jq -e '.entries[1].proto == "hysteria2"' >/dev/null || fail "Clash hy2 proto"
+clink=$(subs_decode "$D/clash.yaml" | sed -n 1p)
+assert_eq "$(link_to_outbound "$clink" | jq -r '.transport.headers.Host[0]')" "cdn.test" "Clash ws Host survives"
+assert_eq "$(link_to_outbound "$clink" | jq -r '.tls.utls.fingerprint')" "chrome" "Clash fingerprint survives"
+rlink=$(subs_decode "$D/clash.yaml" | sed -n 3p)
+assert_eq "$(link_to_outbound "$rlink" | jq -r '.tls.reality.public_key')" "pubkey123" "Clash reality key survives"
+hlink=$(subs_decode "$D/clash.yaml" | sed -n 2p)
+assert_eq "$(link_to_outbound "$hlink" | jq -r '.obfs.password')" "guard" "Clash obfs password survives"

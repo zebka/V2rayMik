@@ -100,3 +100,25 @@ lock_release() {
   [ "$(cat "$DATA_DIR/lock.d/pid" 2>/dev/null)" = "$$" ] && rm -rf "$DATA_DIR/lock.d"
   return 0
 }
+
+# Optional panel password (MikAdminToken on the router, or ADMIN_TOKEN in the
+# environment). Unset/empty means no password, which is the documented default:
+# anyone on the LAN can use the panel. When set, every CGI (state included)
+# requires the X-Admin-Token header; the panel sends it from localStorage.
+# The environment value wins; a token file in the data dir is the fallback for
+# setups that manage the password without touching the RouterOS env list.
+admin_token() {
+  if [ -n "${ADMIN_TOKEN:-}" ]; then
+    printf '%s' "$ADMIN_TOKEN"
+    return 0
+  fi
+  f=${ADMIN_TOKEN_FILE:-$DATA_DIR/admin-token}
+  [ -f "$f" ] && tr -d ' \r\n\t' < "$f" 2>/dev/null
+  return 0
+}
+
+admin_auth_ok() {
+  want=$(admin_token)
+  [ -n "$want" ] || return 0
+  [ "${HTTP_X_ADMIN_TOKEN:-}" = "$want" ]
+}

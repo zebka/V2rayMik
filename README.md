@@ -43,7 +43,7 @@ Set the mode to `uninstall` and re-import. The script removes the container, vet
 
 | Engine | Version | Protocols |
 | --- | --- | --- |
-| sing-box | 1.14.4 | VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC |
+| sing-box | 1.14.4 | VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, AnyTLS |
 | Xray | 26.11.9 | VLESS, VMess, Trojan for links that need `xhttp`/`splithttp` or VLESS `encryption=…` |
 
 Transports: TCP, WebSocket, gRPC, HTTPUpgrade; `xhttp`/`splithttp` run through Xray. TLS and REALITY work on both engines. One node is active at a time and the panel picks the engine from the link. These are the versions pinned in the current release ([`build.yml`](.github/workflows/build.yml)); [architecture](docs/architecture.md) explains which link goes to which engine.

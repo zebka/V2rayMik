@@ -230,3 +230,17 @@ See `docs/install-side-load.md` for building and uploading a tarball.
 
 Re-importing is idempotent; existing objects are kept, missing ones are
 created. The container keeps running with the same node selected.
+
+Two cases need more than the import alone:
+
+- **Image-only commands in the panel are not the whole update when the
+  RouterOS script changed.** Releases whose CHANGELOG section says
+  "re-import required" changed `router/v2raymik.rsc` behavior (for example
+  the 1.3.32 healthcheck change). The panel's update check flags those and
+  shows the import line next to the repull commands. Maintainers: put that
+  exact phrase in the version's CHANGELOG section and it reaches the panel
+  through the GitHub release body.
+- **Panel password (`MikAdminToken`).** Set `:global MikAdminToken "..."`
+  before importing to require a token in the panel (empty means no password,
+  the default). Changing it needs one `/container restart v2raymik`
+  afterwards; clearing it and restarting returns to no-password mode.

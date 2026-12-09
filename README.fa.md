@@ -49,7 +49,7 @@
 
 | هسته (Core) | نسخه | پروتکل‌ها |
 | --- | --- | --- |
-| sing-box | `1.14.4` | VLESS، VMess، Trojan، Shadowsocks، Hysteria2، TUIC |
+| sing-box | `1.14.4` | VLESS، VMess، Trojan، Shadowsocks، Hysteria2، TUIC، AnyTLS |
 | Xray | `26.11.9` | VLESS، VMess، Trojan (برای لینک‌هایی که به <span dir="ltr">`xhttp`/`splithttp`</span> یا <span dir="ltr">`encryption=…`</span> در VLESS نیاز دارند) |
 
 **پروتکل‌های انتقال (Transports):** TCP، WebSocket، gRPC و HTTPUpgrade؛ همچنین <span dir="ltr">`xhttp`/`splithttp`</span> از طریق Xray اجرا می‌شوند. **TLS** و **REALITY** روی هر دو هسته پشتیبانی می‌شوند.

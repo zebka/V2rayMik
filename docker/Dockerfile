@@ -8,7 +8,7 @@ ARG TARGETARCH
 ARG VERSION=dev
 
 # Two engines in one image, chosen per node:
-#   sing-box — hysteria2, tuic, vless/vmess/trojan/ss, REALITY, ws/grpc/httpupgrade
+#   sing-box — hysteria2, tuic, anytls, vless/vmess/trojan/ss, REALITY, ws/grpc/httpupgrade
 #   xray     — the above plus xhttp/splithttp and vless encryption=…
 # Both downloads are verified against the sha256 GitHub reports for the asset.
 # The alpine pin above is the tag's current index digest; bump it deliberately.

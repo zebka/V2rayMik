@@ -165,16 +165,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - id: ver
         run: echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      # The release body carries this version's CHANGELOG section, not only the
+      # generic note: the panel reads the "re-import required" marker there to
+      # tell the operator when an update needs the RouterOS script as well as
+      # the image (see cgi-bin/update).
+      - id: notes
+        run: |
+          v="$(cat VERSION)"
+          awk -v ver="$v" '
+            index($0, "## " ver " ") == 1 { on=1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > /tmp/changelog-section.md
+          {
+            echo "Matches source tag \`v$v\` (the \`VERSION\` file in the repository)."
+            echo
+            echo "Images: \`azebka/v2raymik:$v\` and \`:latest\` (Docker Hub),"
+            echo "\`ghcr.io/zebka/v2raymik:$v\` (GHCR)."
+            echo
+            cat /tmp/changelog-section.md
+          } > /tmp/release-body.md
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
-          body: |
-            Matches source tag `v${{ steps.ver.outputs.value }}` (the `VERSION` file
-            in the repository).
-
-            Images: `azebka/v2raymik:${{ steps.ver.outputs.value }}`
-            and `:latest` (Docker Hub),
-            `ghcr.io/zebka/v2raymik:${{ steps.ver.outputs.value }}` (GHCR).
-
-            Details for this release are in
-            [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
+          body_path: /tmp/release-body.md

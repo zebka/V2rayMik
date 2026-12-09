@@ -13,9 +13,17 @@ http://<router-lan-ip>:8081/        # MikAdminLanPort
 
 ## What it does
 
-- **Subscription**: paste a v2ray subscription URL (base64 or plain links) or a
-  single link. Parsed locally; nothing leaves the router. Redirects are
+- **Subscription**: paste a v2ray subscription URL (base64 or plain links), a
+  sing-box JSON profile, a Clash subscription, or a single link. Parsed
+  locally; nothing leaves the router. Redirects are
   followed (max three, https only; a downgrade to plain http is refused).
+  JSON and Clash payloads are translated to share links on load, so Test and
+  Connect work the same for every format. The Clash parser covers the common
+  `proxies:` subset (flat keys plus reality/ws/grpc options); flow-style YAML
+  maps are not understood.
+- **Find a config**: the list can be searched by name or host and filtered by
+  protocol or by exit country (countries appear once a config has been
+  tested from this browser).
 - **Test**: each config gets its own short-lived engine with a mixed inbound,
   then a `generate_204` check and a download of a 10, 50 or 99 MB file (your
   choice, default 50 MB). The live tunnel keeps
@@ -62,6 +70,17 @@ its owner has gone. The 10 MB test uses ~10 MB of traffic, the 99 MB test
 - **Versions**: the top card shows the container version (the repository
   release it was built from), the sing-box version and the Xray version. They
   are written into the image at build time.
+- **Health**: last reported problem, the pinned endpoint the tunnel dials,
+  and one live `generate_204` probe through the tunnel with its latency.
+  "Tun up" alone is not shown as health: a dead node keeps tun0 and the
+  routes, so the probe is what separates a live process from a node that
+  passes traffic.
+- **Optional password**: with `MikAdminToken` set on the router, the panel
+  asks for the token once per browser and sends it on every request
+  (`X-Admin-Token` header). API callers also need
+  `X-Requested-With: XMLHttpRequest` on every POST; without a token set that
+  header is the only requirement, and it blocks cross-origin form posts from
+  malicious websites visited on the LAN.
 - **Check for update**: asks GitHub for the newest release and compares it with
   the container version. It only reads; it changes nothing. If a newer release
   exists, the panel shows two commands to run on the router: first
@@ -71,6 +90,10 @@ its owner has gone. The 10 MB test uses ~10 MB of traffic, the 99 MB test
   `remote-image` and can restore the previous release. Re-importing the `.rsc`
   for that release is the other option. The container cannot update itself,
   because it has no RouterOS access.
+  Some releases also change the RouterOS script itself. Those release notes
+  carry the phrase "re-import required" in their CHANGELOG section, the panel
+  flags it, and the import line is shown next to the repull commands — an
+  image update alone would silently keep the old router settings.
 
 ## One thing the panel refuses to do on its own
 
@@ -83,7 +106,7 @@ The panel picks the engine at parse time and shows it on the row and on the
 test result:
 
 - sing-box: vless/vmess/trojan/ss, REALITY,
-  hysteria2/hy2/tuic, ws/grpc/httpUpgrade/TCP
+  hysteria2/hy2/tuic/anytls, ws/grpc/httpUpgrade/TCP
 - Xray: any of the above with `type=xhttp` or `type=splithttp`, and vless
   `encryption=…`
 

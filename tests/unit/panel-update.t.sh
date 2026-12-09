@@ -20,3 +20,15 @@ pull_line=$(grep -nF '/container/repull ' "$js" | head -1 | cut -d: -f1)
 
 grep -qF 'A bare `/container/repull` keeps the old' "$doc" \
   || fail "docs/panel.md must explain why a bare repull is wrong"
+
+# A release that also changes router/v2raymik.rsc must say so in the panel:
+# the update CGI flags it from the release body and the panel shows the
+# import line next to the repull commands.
+assert_eq "$(has 'rsc_reimport')" "yes" "the panel consumes the re-import flag"
+assert_eq "$(has 'router/v2raymik.rsc')" "yes" "the panel prints the import line"
+assert_eq "$(has 'also changes the RouterOS script')" "yes" "the panel warns that the script changed"
+root2=$(cd "$(dirname "$0")/../.." && pwd)
+grep -qF 'rsc_reimport' "$root2/docker/web/cgi-bin/update" \
+  || fail "cgi-bin/update must report rsc_reimport"
+grep -qF 're-?import required' "$root2/docker/web/cgi-bin/update" \
+  || fail "cgi-bin/update must look for the re-import marker in the release body"

@@ -1,4 +1,25 @@
 # Changelog
+## Unreleased
+
+### Added
+
+- Optional panel password. Set `MikAdminToken` on the router (empty by
+  default, so existing installs do not change) and the panel asks for the
+  token once per browser; every CGI then requires the `X-Admin-Token`
+  header. All POSTs also require `X-Requested-With: XMLHttpRequest`, which
+  stops cross-origin form posts from switching nodes.
+- Panel config list can be searched by name or host and filtered by protocol
+  or exit country.
+- Panel Health shows the pinned endpoint and one live `generate_204` probe
+  through the tunnel (code and latency) instead of only "tun exists".
+- sing-box JSON profiles and Clash subscriptions are accepted: both are
+  translated to share links on load, so Test and Connect work unchanged.
+- AnyTLS share links (`anytls://`) parse to a sing-box outbound.
+- Releases whose CHANGELOG section says "re-import required" are flagged by
+  the panel's update check, which then shows the RouterOS import line next
+  to the repull commands. GitHub release bodies now carry the version's
+  CHANGELOG section so the flag reaches the panel.
+
 ## 1.3.32 - 2026-12-09
 
 ### Fixed
