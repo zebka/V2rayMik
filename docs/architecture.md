@@ -1,5 +1,7 @@
 # Architecture
 
+![Packet flow: LAN client or router → prerouting mangle → route lookup into mik-tunnel → srcnat to 172.17.0.1, then veth-mik → tun0 → engine (sing-box or Xray) → your node → Internet; the return path is un-NATed back to the client](images/architecture.png)
+
 ## The path a packet takes
 
 1. A LAN client (or the router) sends to any IPv4 destination other than the
