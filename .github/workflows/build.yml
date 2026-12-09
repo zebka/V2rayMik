@@ -138,8 +138,15 @@ jobs:
 
       # Keep the Docker Hub page in step with the repository: the long
       # description lives in docs/dockerhub.md and is published from here.
+      #
+      # Cosmetic only, so it must not fail the job: Docker Hub answers Forbidden
+      # when the token may push images but not edit the repository page, and a
+      # red step here skipped the `release` job even though the images had
+      # already been pushed (v1.3.32). The images are the release; a stale
+      # description is not worth losing the GitHub release over.
       - name: Docker Hub overview
         if: env.DH_USER != ''
+        continue-on-error: true
         uses: peter-evans/dockerhub-description@432a30c9e07499fd01da9f8a49f0faf9e0ca5b77 # v4
         with:
           username: ${{ env.DH_USER }}
