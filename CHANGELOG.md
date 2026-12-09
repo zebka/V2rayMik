@@ -1,5 +1,5 @@
 # Changelog
-## Unreleased
+## 1.3.33 - 2026-12-09
 
 ### Added
 
@@ -7,7 +7,9 @@
   default, so existing installs do not change) and the panel asks for the
   token once per browser; every CGI then requires the `X-Admin-Token`
   header. All POSTs also require `X-Requested-With: XMLHttpRequest`, which
-  stops cross-origin form posts from switching nodes.
+  stops cross-origin form posts from switching nodes. RouterOS re-import
+  required to pick up the `MikAdminToken` knob (image-only update keeps the
+  old no-password behaviour).
 - Panel config list can be searched by name or host and filtered by protocol
   or exit country.
 - Panel Health shows the pinned endpoint and one live `generate_204` probe
