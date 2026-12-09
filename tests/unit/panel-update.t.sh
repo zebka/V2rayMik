@@ -47,3 +47,9 @@ grep -qF 'QUERY_STRING' "$root2/docker/web/cgi-bin/state" \
 if grep -qF 'cgi-bin/connect' "$js"; then
   fail "the poll must not call connect"
 fi
+
+# Project links: the title goes to the repository, the version number to that
+# release's page, so the changelog is one click from the panel.
+assert_eq "$(has 'releases/tag/v')" "yes" "the version links to its release page"
+grep -qF 'href="https://github.com/zebka/V2rayMik"' "$root2/docker/web/index.html" \
+  || fail "the panel title must link to the project"

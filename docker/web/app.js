@@ -241,6 +241,9 @@ async function load() {
   $("countState").textContent = r.count;
   CONTAINER_NAME = r.container || "v2raymik";
   $("versionState").textContent = r.version || "dev";
+  $("versionLink").href = /^[0-9]/.test(r.version || "")
+    ? "https://github.com/zebka/V2rayMik/releases/tag/v" + r.version
+    : "https://github.com/zebka/V2rayMik";
   renderHealth(r);
   $("singboxState").textContent = r.singbox || "—";
   $("xrayState").textContent = r.xray || "—";

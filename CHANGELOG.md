@@ -1,4 +1,11 @@
 # Changelog
+## Unreleased
+
+### Added
+
+- The panel title links to the project page and the container version links
+  to that release's CHANGELOG page on GitHub.
+
 ## 1.3.33 - 2026-12-09
 
 ### Added

@@ -10,6 +10,8 @@
   :root { color-scheme: light dark; --line:#8a8a8a33; --accent:#3b82f6; --bad:#dc2626; --good:#16a34a; }
   * { box-sizing: border-box; }
   body { margin:0; padding:1rem; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; max-width:46rem; margin-inline:auto; }
+  a.title-link { color:inherit; text-decoration:none; }
+  a.title-link:hover, a#versionLink:hover { text-decoration:underline; }
   h1 { font-size:1.1rem; margin:0; font-weight:700; }
   h2 { font-size:.85rem; margin:0; font-weight:600; text-transform:uppercase; letter-spacing:.05em; opacity:.7; }
   .muted { opacity:.6; font-size:.82rem; }
@@ -56,7 +58,7 @@
 </head>
 <body>
 <div class="head">
-  <h1>V2rayMik</h1>
+  <h1><a class="title-link" href="https://github.com/zebka/V2rayMik" target="_blank" rel="noopener">V2rayMik</a></h1>
 </div>
 
 <div id="deadBanner" class="dead-banner" hidden>
@@ -79,7 +81,7 @@
     <button id="checkUpdate" type="button">Check for update</button>
   </div>
   <div class="versions">
-    <span>Container <b id="versionState">—</b></span>
+    <span>Container <a id="versionLink" href="https://github.com/zebka/V2rayMik" target="_blank" rel="noopener"><b id="versionState">—</b></a></span>
     <span>sing-box <b id="singboxState">—</b></span>
     <span>Xray <b id="xrayState">—</b></span>
   </div>
