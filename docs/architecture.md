@@ -158,11 +158,14 @@ the live TUN and the measurement would describe the wrong node.
 
 - `restart-policy=always` handles a crashed process.
 - `healthcheck-cmd` (RouterOS 7.23+) checks that `tun0` exists **and** fetches
-  `http://www.gstatic.com/generate_204`; `stop-on-unhealthy` stops a container
-  that is "running" with no tunnel. It is a liveness check, not a throughput
-  test: one small request says the tunnel carries traffic, not that it carries
-  it fast. It retries six times before the container is stopped, because a WAN
-  hiccup fails the request while the tunnel is fine.
+  `http://www.gstatic.com/generate_204`. The request is what separates a live
+  process from a tunnel that carries traffic; it is a liveness check, not a
+  throughput test. The result only marks the container unhealthy — it does not
+  stop it. `stop-on-unhealthy` combined with `restart-policy=always` restarted a
+  container whose remote node was dead forever, and the panel is served from
+  that same container, so a dead node used to remove the only place where the
+  node can be changed. The tunnel stays fail-closed: marked traffic is dropped,
+  never sent over the ISP.
 - `TUN_MTU` (default 1400) is the tunnel interface's MTU. 1500 is too large:
   the transport adds its own header, so a full-size inner packet no longer
   fits the WAN MTU and is dropped or fragmented. The MSS clamp below only

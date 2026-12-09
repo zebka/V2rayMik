@@ -1,4 +1,22 @@
 # Changelog
+## 1.3.32 - 2026-12-09
+
+### Fixed
+
+- The panel can load a subscription while the active node is dead. `sub` and
+  `update` used to trust `status.json` `.up`, but that only says the TUN and its
+  routes are installed: a dead node keeps `.up=true`, so the fetch stayed in the
+  broken tunnel until it timed out (incident 2026-12-08). Both now probe real
+  traffic through the tunnel and, when it fails, fetch over the direct egress,
+  binding the connection to the container's NIC (and the resolver too, where the
+  image's libcurl supports `--dns-interface`). IP-literal subscription URLs like
+  the one in the incident now load with the node down.
+- A dead node no longer takes the panel down with it. The RouterOS healthcheck
+  still marks the container unhealthy, but `stop-on-unhealthy` is off: together
+  with `restart-policy=always` it restarted the container forever (183 times in
+  the incident) and the panel runs inside that same container. The tunnel stays
+  fail-closed (no ISP fallback); a crashed process is still restarted.
+
 ## 1.3.31 - 2026-11-26
 
 ### Fixed

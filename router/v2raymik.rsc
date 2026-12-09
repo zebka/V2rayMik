@@ -103,11 +103,11 @@
 # The image is pinned to the version of this file: a router must never run a
 # container the repository does not describe. The tag is bumped with every
 # release, and CI checks that it matches VERSION.
-:if ([:typeof $MikImage] = "nothing") do={ :global MikImage "ghcr.io/zebka/v2raymik:1.3.31" }
+:if ([:typeof $MikImage] = "nothing") do={ :global MikImage "ghcr.io/zebka/v2raymik:1.3.32" }
 # The fallback names the Docker Hub repository on purpose. A Docker Hub mirror
 # serves the Docker Hub namespace and has never heard of ghcr.io/zebka/...,
 # so swapping only the registry would silently pull nothing.
-:if ([:typeof $MikImageFallback] = "nothing") do={ :global MikImageFallback "azebka/v2raymik:1.3.31" }
+:if ([:typeof $MikImageFallback] = "nothing") do={ :global MikImageFallback "azebka/v2raymik:1.3.32" }
 :if ([:typeof $MikImageFile] = "nothing") do={ :global MikImageFile "" }
 :if ([:typeof $MikCheckCertificate] = "nothing") do={ :global MikCheckCertificate "yes" }
 # Registry used for the pull. If you set MikRegistryUrl yourself, that registry
@@ -589,19 +589,24 @@
   }
 }
 
-# 7.23+: if the TUN disappears, the container is restarted instead of sitting
-# "running" with no tunnel. The check looks for tun0 AND makes one small
-# request, because a live process with a dead tunnel still passes the first
-# test. wget is in the image (busybox-extras). One request is not a
-# throughput test: a healthy container can still be too slow for big
-# downloads. The longer timeout (wget -T 10) and start-period (90s) keep a
-# slow boot from killing the container on the first check. Before a node is
-# configured there is no tunnel to check, so the probe passes: RouterOS must
-# not count failed tries and restart the container while the user is still
-# adding a node in the panel.
+# 7.23+: the check looks for tun0 AND makes one small request, because a live
+# process with a dead tunnel still passes the first test. wget is in the image
+# (busybox-extras). One request is not a throughput test: a healthy container
+# can still be too slow for big downloads. The longer timeout (wget -T 10) and
+# start-period (90s) keep a slow boot from failing the first check. Before a
+# node is configured there is no tunnel to check, so the probe passes: RouterOS
+# must not count failed tries while the user is still adding a node.
+#
+# stop-on-unhealthy stays off on purpose. A dead remote node keeps the probe
+# failing, and restart-policy=always turned that into an endless stop/start
+# cycle (measured: 183 restarts). A restart never revived the node, but it did
+# take the panel down with the container, and the panel is the only place to
+# change nodes. With the check off, the tunnel stays fail-closed (no ISP
+# fallback) while the panel keeps answering, so the user can switch nodes; a
+# crashed process is still restarted by restart-policy.
 :do {
   /container set [find where name=$MikContainerName] healthcheck-cmd="/bin/sh -c 'if [ ! -f /data/state.json ] && ! env | grep -q ^NODE_LINK=. && [ ! -f /etc/sing-box/outbound.json ]; then exit 0; fi; ip link show tun0 >/dev/null 2>&1 && pidof sing-box >/dev/null 2>&1 && wget -q -T 10 -O /dev/null http://www.gstatic.com/generate_204'" \
-    healthcheck-interval=00:01:00 healthcheck-start-period=00:01:30 healthcheck-retries=8 stop-on-unhealthy=yes memory-high=$MikMemoryHigh
+    healthcheck-interval=00:01:00 healthcheck-start-period=00:01:30 healthcheck-retries=8 stop-on-unhealthy=no memory-high=$MikMemoryHigh
 } on-error={ :log warning "v2raymik: could not set a healthcheck (RouterOS too old?) — the container still runs" }
 
 # --- routing ------------------------------------------------------------------

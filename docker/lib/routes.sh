@@ -20,6 +20,57 @@ detect_gateway() {
     }'
 }
 
+# admin_fetch_args — curl arguments that send an admin fetch out the direct
+# egress. The panel must keep working when the active node is dead: detect_egress
+# skips tun0, and the container IP is the source the entrypoint's
+# `ip rule ... lookup 100` bypass table matches. The resolver is bound to the
+# same NIC when the image's curl implements --dns-interface (see below). Empty
+# output means no direct path was found; the caller then leaves curl on its
+# normal routes.
+admin_fetch_args() {
+  eth=$(detect_egress 2>/dev/null || true)
+  [ -n "$eth" ] || return 0
+  cip=$(ip -4 addr show dev "$eth" 2>/dev/null \
+        | awk '/inet /{print $2}' | cut -d/ -f1 | head -n 1)
+  [ -n "$cip" ] || return 0
+  args="--interface $cip"
+  # --interface does not apply to DNS: with c-ares, curl looks up the name from
+  # whatever route the main table gives, which is tun0 once the tunnel is up.
+  # Binding the resolver to the direct NIC is the fix (--dns-interface) and
+  # --dns-servers pins a resolver reachable that way. The threaded-resolver
+  # build (Debian armv5) does not implement either option and exits 2 with
+  # "the installed libcurl version doesn't support this" instead of ignoring
+  # it, so only add them when the running curl accepts them. An unsupported
+  # build still gets the connection out directly; only a hostname lookup can
+  # then fail, and the CGI's own max-time bounds that.
+  if curl_dns_bindable; then
+    args="$args --dns-interface $eth --dns-servers ${ADMIN_DNS:-1.1.1.1}"
+  fi
+  printf '%s' "$args"
+}
+
+# curl_dns_bindable — true when this curl implements the DNS bind options.
+# The probe URL is an IP literal, so no lookup runs; unsupported options make
+# curl fail at option time (status 2) instead of reaching the connect (7).
+curl_dns_bindable() {
+  curl --dns-interface lo --dns-servers 127.0.0.1 --max-time 1 \
+       -s -o /dev/null http://127.0.0.1:1 2>/dev/null
+  [ $? -ne 2 ]
+}
+
+# admin_tunnel_ok — true only when a real request through the tunnel answers.
+# status.json says whether tun0 and its routes are installed, not whether the
+# active node passes traffic: a dead node keeps .up=true, and a fetch that
+# trusts it sits in the proxy until it times out.
+admin_tunnel_ok() {
+  ip link show dev "${TUN_NAME:-tun0}" >/dev/null 2>&1 || return 1
+  code=$(curl -s -o /dev/null --max-time "${ADMIN_PROBE_TIMEOUT:-4}" \
+           -w '%{http_code}' \
+           "${ADMIN_PROBE_URL:-http://connectivitycheck.gstatic.com/generate_204}" \
+           2>/dev/null) || true
+  [ "$code" = "204" ]
+}
+
 # plan_routes <endpoint-ip> [tun] [eth] [gateway]
 # The endpoint bypass MUST go via the default gateway. `dev <eth>` would make the
 # endpoint on-link, and the container would ARP for a host that is not on its

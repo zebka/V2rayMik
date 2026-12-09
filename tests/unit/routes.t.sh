@@ -34,6 +34,81 @@ assert_eq "$out" "veth-mik" "egress skips tun0"
 out=$(PATH=/tmp/fakeip:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; detect_gateway')
 assert_eq "$out" "172.17.0.1" "gateway detected from the default route"
 
+# An admin fetch must be able to leave a dead tunnel. Binding the container IP
+# matches the entrypoint's table 100 bypass; binding DNS to the same NIC stops a
+# resolver query from taking tun0 and hanging with the node.
+mkdir -p /tmp/fakeadmin
+cat > /tmp/fakeadmin/ip <<'EOF'
+#!/bin/sh
+case "$*" in
+  "route show"*) echo "0.0.0.0/1 dev tun0 scope link"; echo "default via 172.17.0.1 dev veth-mik" ;;
+  "-4 addr show dev veth-mik") echo "    inet 172.17.0.2/24 scope global veth-mik" ;;
+esac
+EOF
+chmod +x /tmp/fakeadmin/ip
+cat > /tmp/fakeadmin/curl <<'EOF'
+#!/bin/sh
+# Accept the DNS-bind options and fail at connect time, like a c-ares build.
+case "$*" in
+  *--dns-interface*) exit 7 ;;
+esac
+exit 0
+EOF
+chmod +x /tmp/fakeadmin/curl
+out=$(PATH=/tmp/fakeadmin:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_fetch_args')
+assert_eq "$out" "--interface 172.17.0.2 --dns-interface veth-mik --dns-servers 1.1.1.1" \
+  "admin fetch binds the direct egress"
+
+# The Debian armv5 libcurl uses the threaded resolver: it lists --dns-interface
+# in --help but exits 2 when given it. Passing it unconditionally would break
+# every fallback fetch there, so the options are probed first.
+mkdir -p /tmp/fakeadmin2
+cp /tmp/fakeadmin/ip /tmp/fakeadmin2/ip
+cat > /tmp/fakeadmin2/curl <<'EOF'
+#!/bin/sh
+case "$*" in
+  *--dns-interface*) exit 2 ;;
+esac
+exit 0
+EOF
+chmod +x /tmp/fakeadmin2/ip /tmp/fakeadmin2/curl
+out=$(PATH=/tmp/fakeadmin2:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_fetch_args')
+assert_eq "$out" "--interface 172.17.0.2" \
+  "a curl without DNS-bind support still leaves directly"
+
+# The tunnel probe is a real request, not the .up flag: 204 means usable.
+mkdir -p /tmp/fakeprobe
+cat > /tmp/fakeprobe/ip <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat > /tmp/fakeprobe/curl <<'EOF'
+#!/bin/sh
+printf '204'
+EOF
+chmod +x /tmp/fakeprobe/ip /tmp/fakeprobe/curl
+out=$(PATH=/tmp/fakeprobe:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_tunnel_ok && echo yes || echo no')
+assert_eq "$out" "yes" "healthy tunnel probe"
+cat > /tmp/fakeprobe/curl <<'EOF'
+#!/bin/sh
+printf '000'
+EOF
+chmod +x /tmp/fakeprobe/curl
+out=$(PATH=/tmp/fakeprobe:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_tunnel_ok && echo yes || echo no')
+assert_eq "$out" "no" "dead tunnel probe"
+
+# The panel fetch must key off that probe, not status.json .up: .up is true as
+# soon as tun0 and the routes exist, which a dead node also satisfies. The
+# 2026-12-08 incident was exactly this line deciding "tunnel is up".
+root=$(cd "$(dirname "$0")/../.." && pwd)
+for cgi in sub update; do
+  grep -qF 'admin_tunnel_ok' "$root/docker/web/cgi-bin/$cgi" \
+    || fail "cgi-bin/$cgi must probe the tunnel instead of trusting .up"
+  if grep -qF '.up == true' "$root/docker/web/cgi-bin/$cgi"; then
+    fail "cgi-bin/$cgi still trusts status.json .up"
+  fi
+done
+
 # defaults
 out=$(plan_routes 198.51.100.7)
 assert_eq "$(printf '%s\n' "$out" | sed -n 2p)" "ip route replace 0.0.0.0/1 dev tun0" "default tun name"

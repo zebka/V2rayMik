@@ -106,6 +106,18 @@ The healthcheck is not a speed test. It makes one small request to
 still too slow for a big download. Measure from a LAN client, not from the
 router.
 
+## The panel cannot load a subscription and the log says "context deadline exceeded"
+
+The active node is dead, so the tunnel is dead. Since 1.3.32 the panel detects
+that with a real probe and fetches the subscription over the direct egress, so
+an ordinary subscription URL should load anyway; `POST /cgi-bin/update` does the
+same. The tunnel itself stays fail-closed until another node is chosen.
+
+If the URL is a hostname and the image's libcurl cannot bind DNS to the direct
+NIC (the Debian `arm/v5` build uses the threaded resolver), the lookup still
+tries the dead tunnel. Use the `links=` form of `POST /cgi-bin/sub` (paste the
+decoded share links), or choose a working node first.
+
 ## Remote management or inter-VLAN traffic stopped working
 
 That is the `all` scope: it marks router output too. Switch to a scope that

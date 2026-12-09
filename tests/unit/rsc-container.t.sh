@@ -30,6 +30,12 @@ assert_eq "$(has ':set goMemLimit "48MiB"')" "yes" "small-device Go ceiling"
 assert_eq "$(has 'generate_204')" "yes" "healthcheck makes a real request"
 assert_eq "$(has 'healthcheck-cmd=')" "yes" "healthcheck is set"
 
+# A dead node must not cost the user the panel: stop-on-unhealthy plus
+# restart-policy=always restarted the container forever (183 times in one
+# incident) and the panel lives inside it. The probe still marks the container
+# unhealthy; it just does not stop it.
+assert_eq "$(has 'stop-on-unhealthy=no')" "yes" "a dead node does not stop the panel"
+
 # Before a node is configured the probe must pass, or RouterOS counts failed
 # tries and restarts the container while the user is still in the panel.
 assert_eq "$(has '/data/state.json')" "yes" "the configured-node check is present"
