@@ -140,6 +140,11 @@
       </select>
       <p class="hint"><span class="warn">Use "No" only for mirrors such as arvancloud or iranserver. Keep "Yes" for the official registry.</span></p>
     </div>
+    <div class="field">
+      <label for="adminToken">Panel password (optional)</label>
+      <input id="adminToken" type="password" placeholder="empty = no password" autocomplete="new-password">
+      <p class="hint">Leave empty unless your LAN has people you do not trust to switch nodes. The panel will ask for this token once per browser. Restart the container after setting it.</p>
+    </div>
   </div>
 </div>
 
@@ -158,7 +163,7 @@
   // The release the import URL points at. The image tag has to be the same
   // version, because the .rsc at that tag pins that version. Bumping the
   // release is a one-line change here and in the URL below.
-  const VERSION = '1.3.32';
+  const VERSION = '1.3.33';
   const IMPORT_URL = `https://raw.githubusercontent.com/zebka/V2rayMik/v${VERSION}/router/v2raymik.rsc`;
   // The "Next:" hint and the generated block must show the same import line,
   // so it is built from IMPORT_URL once and reused in both places.
@@ -174,6 +179,7 @@
     scope: document.getElementById('scope'),
     clients: document.getElementById('clients'),
     clientsField: document.getElementById('clientsField'),
+    adminToken: document.getElementById('adminToken'),
     output: document.getElementById('output'),
   };
 
@@ -192,6 +198,12 @@
     if (disk) out.push(`:global MikDisk "${disk}${part ? '-' + part : ''}"`);
     if (name) out.push(`:global MikContainerName "${name}"`);
     out.push(`:global MikAdminLanPort "${lanPort}"`);
+    const adminToken = vars.adminToken.value.trim();
+    if (adminToken) {
+      const esc = adminToken.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      out.push(`:global MikAdminToken "${esc}"`);
+      out.push('# Restart the container once so the panel picks the token up: /container restart ' + (name || 'v2raymik'));
+    }
 
     // The generator recommends "lan" for a router that is managed remotely;
     // the import file itself still defaults to "all" for older installs.
@@ -227,6 +239,7 @@
   // Show the client field only for list mode, and keep the output in sync
   // when the client list is edited.
   vars.clients.addEventListener('input', render);
+  vars.adminToken.addEventListener('input', render);
   function renderClients() {
     vars.clientsField.hidden = vars.scope.value !== 'list';
   }
