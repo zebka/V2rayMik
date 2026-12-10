@@ -107,6 +107,48 @@ those runs, at roughly **0.7%** router CPU. That is the reason the older
 96 MiB ceiling throttled `sing-box` under real traffic: 256 MiB leaves ample
 headroom, and the router is nowhere near its CPU limit.
 
+## CHR (x86_64) install test — 1.3.34
+
+A clean install test on a current CHR, not a throughput claim: the point was
+whether the released `linux/amd64` image installs and tunnels on x86 RouterOS
+at all. Device: CHR 7.25.2 on Hyper-V, x86_64, AMD 2 vCPU, 1536 MiB RAM. The
+CHR system disk stays 89.2 MiB (CHR only auto-grows the system partition on
+its very first boot), so the install used a second, formatted 1 GiB virtual
+disk mounted as `sata2` (`MikDisk "sata2"`).
+
+Two CHR-specific prerequisites showed up here and are worth knowing before
+any fresh install:
+
+- A fresh CHR has `container: no` in device-mode (advanced mode still
+  disables containers). Enabling it is a physical-confirmation change:
+  `/system device-mode update container=yes`, then stop and start the VM
+  (a guest reboot cancels it) within the activation timeout. Without it the
+  import fails at `/container/add` with "not allowed by device-mode".
+- If the first import aborts after creating objects (as above), a later
+  re-import with a corrected `MikDisk` must also repoint the
+  `MOUNT_MIK_DATA` mount: the mount created by the aborted import kept the
+  old disk name and the container failed with "prepare root dir" until the
+  mount `src` was corrected by hand. The import now repoints the mount when
+  its `src` differs from the current data dir.
+
+Results on this CHR, image `ghcr.io/zebka/v2raymik:1.3.34`:
+
+| Check | Result |
+| --- | --- |
+| Import with `MikDisk` on the second disk | completes; pull from GHCR, container starts |
+| Disk use after install (`sata2`, 1 GiB) | 14% used, 876 826 624 bytes free |
+| Panel on `:8081` | HTTP 200; `state` reports version 1.3.34 |
+| Subscription load through the panel | 1 hysteria2 entry parsed |
+| Node test (10 MB, panel) | code 204, exit country US, sing-box |
+| Connect | ok; `tun` up, live probe 204 in 446 ms, DNS via tunnel |
+| RouterOS healthcheck | `good` |
+| Update check | current = latest = 1.3.34, no update offered |
+
+RouterOS `free-memory` fell to 148.7 MiB with the tunnel up (the container
+runs under its 256 MiB `memory-high` ceiling); CPU load was 4% at idle after
+the connect. No upload/multi-stream numbers were taken on CHR — the hAP ax3
+section above remains the throughput reference.
+
 ## Latency
 
 | Test | Result |

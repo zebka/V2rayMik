@@ -18,6 +18,20 @@ missing, so an existing install is left running. Re-importing also rebuilds the
 mode-sensitive rules (see "Choose a scope"), so a scope change takes effect
 without reinstalling the container.
 
+**Containers must be enabled in device-mode first.** On a fresh device the
+container feature is off (`/system device-mode print` shows
+`container: no`, even in advanced mode) and the import then fails at
+`/container/add` with "not allowed by device-mode". Enable it and confirm
+with physical access — a button press on hardware, or stop/start the VM on
+CHR (a guest reboot cancels the request):
+
+```rsc
+/system device-mode update container=yes
+```
+
+Then run the import below. This was measured on a fresh CHR 7.25.2; the
+[benchmarks](benchmarks.md) CHR section records the details.
+
 ## Choose a scope
 
 `:global MikScope` decides what this install is allowed to route. The import

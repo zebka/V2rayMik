@@ -412,6 +412,15 @@
 }
 :if ([:len [/container mounts find where list="MOUNT_MIK_DATA"]] = 0) do={
   /container mounts add list=MOUNT_MIK_DATA src=$dataDir dst=/data
+} else={
+  # A mount name can change between imports (disk re-enumerated after a
+  # reboot, or MikDisk corrected after a failed first import). The stale src
+  # then points at a path that no longer resolves and the container fails to
+  # prepare its root dir, so repoint the mount at the current data dir.
+  :local mountSrc [/container mounts get [find where list="MOUNT_MIK_DATA" and dst="/data"] src]
+  :if ($mountSrc != $dataDir) do={
+    :do { /container mounts set [find where list="MOUNT_MIK_DATA" and dst="/data"] src=$dataDir } on-error={}
+  }
 }
 
 # --- veth -------------------------------------------------------------------

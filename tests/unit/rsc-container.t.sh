@@ -40,3 +40,10 @@ assert_eq "$(has '/etc/sing-box/outbound.json')" "yes" "the outbound file is che
 assert_eq "$(has ':global MikAdminToken ""')" "yes" "the panel password is empty by default"
 assert_eq "$(has 'key=ADMIN_TOKEN')" "yes" "ADMIN_TOKEN is set on the container when configured"
 assert_eq "$(has 'value=$MikAdminToken')" "yes" "ADMIN_TOKEN takes the knob's value"
+
+# If the disk mount is renamed between imports (re-enumeration after reboot,
+# or MikDisk corrected after a failed first import), the stale mount src
+# points at a path that no longer resolves and the container cannot start.
+# The import must repoint it at the current data dir. Measured on CHR.
+assert_eq "$(has '/container mounts set ')" "yes" "a changed data dir repoints the mount"
+assert_eq "$(has 'src=$dataDir')" "yes" "the mount src is corrected to the current data dir"

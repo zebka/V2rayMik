@@ -1,4 +1,14 @@
 # Changelog
+## Unreleased
+
+### Fixed
+
+- Re-imports now repoint the `/data` mount when its `src` no longer matches
+  the current disk (mount renamed after a reboot, or `MikDisk` corrected
+  after a failed first import). Previously the stale path made the container
+  fail to prepare its root dir. Measured on a CHR 7.25.2 test install; see
+  the CHR section in `docs/benchmarks.md`.
+
 ## 1.3.34 - 2026-12-09
 
 ### Added
