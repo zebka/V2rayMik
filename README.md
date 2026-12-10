@@ -23,11 +23,24 @@ Requires RouterOS 7.24+ with the **container** package, an external disk, and a 
 
 ## Supported hardware
 
-| Platform | Status |
-| --- | --- |
-| ARM64 (armv8) MikroTik — e.g. hAP ax family | **Supported.** This is the released image (`linux/arm64`). Measured on a hAP ax3 with RouterOS 7.25.1, plus a manual-scope install test on an L009UiGS; see [benchmarks](docs/benchmarks.md). Any arm64 RouterOS 7.24+ device with the container package and a disk should work in principle, and reports from other models are welcome. |
-| AMD64 (x86 / CHR) | Released image (`linux/amd64`) for CHR and x86 systems; tested end-to-end on CHR 7.25.2 (Hyper-V, x86_64) — see [benchmarks](docs/benchmarks.md). |
-| ARMv7 and ARMv5 (armel) | **Experimental.** Test images are built from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) and are not part of a production release yet; hardware validation (EN7562CT) is still pending. |
+Released images: `linux/arm64` (ARMv8 MikroTik) and `linux/amd64` (x86 / CHR).
+Any RouterOS 7.24+ device with the **container** package and a disk should
+work; below are the devices actually tested. Reports from other models —
+with RouterOS version and architecture — are welcome.
+
+### Tested devices
+
+| Device | Arch | RouterOS | Tested |
+| --- | --- | --- | --- |
+| hAP ax3 | arm64 | 7.25.1 | Full tunnel (`list` scope); up to 127 Mbps down / 81 Mbps up, ~113 MiB RSS under load |
+| L009UiGS | arm64 | 7.25.2 | Manual-scope install beside existing containers; panel, tunnel connect, downloads 34–69 Mbps by node |
+| CHR (Hyper-V VM) | x86_64 | 7.25.2 | End-to-end install on a second disk; panel downloads up to 124 Mbps |
+
+Full numbers and caveats: [benchmarks](docs/benchmarks.md).
+
+**Experimental:** ARMv7 and ARMv5 images are built from the `port/armv5`
+branch (`ghcr.io/zebka/v2raymik-armtest`) and are not part of a production
+release yet; EN7562CT hardware validation is still pending.
 
 ## Uninstall
 
