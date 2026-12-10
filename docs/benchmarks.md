@@ -74,6 +74,28 @@ RouterOS `free-memory` fell to 148.7 MiB with the tunnel up (under the
 container's 256 MiB `memory-high` ceiling); CPU load was 4% at idle after
 the connect.
 
+## farhangian (L009UiGS, arm64) — manual-scope test
+
+Install test on a production L009UiGS (ARM64, 2×800 MHz, 512 MiB RAM,
+RouterOS 7.25.2) that already runs two other containers, using scope
+`manual` on purpose: the import then changes no mangle, FastTrack or DNS
+state, so existing traffic is untouched while the container, panel and
+tunnel are exercised. Storage was the existing USB disk (`usb1`, 8 GiB,
+~6.6 GiB free). The pre-existing containers (`passchange-mikrotik`,
+`speedketchup`) and their veths were left alone throughout.
+
+| Check | Result |
+| --- | --- |
+| Import (manual scope) | completes; pull from GHCR, container starts, healthcheck `good` |
+| Panel | HTTP 200 on `:8081` (also reached over the WireGuard address); version 1.3.34 |
+| Subscription | 10 entries parsed from the provider sub |
+| Node test, `Tr-Direct` (10 / 50 / 99 MB, panel) | code 204, exit TR, Xray engine — 33.6 / 47.3 / 45.8 Mbps |
+| Connect | ok; three live probes 542 / 341 / 336 ms, DNS via tunnel, no problem reported |
+| Router after test | free memory 259.8 MiB of 512 MiB, CPU 2% idle; other containers untouched |
+
+Single sequential run per size on the 800 MHz CPU — the ceiling here is the
+processor, not the path (the same node read 124.3 Mbps at 99 MB on the CHR).
+
 ## Not measured yet
 
 - Upload and multi-stream throughput on CHR; iperf3 in either direction
