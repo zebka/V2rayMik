@@ -7,7 +7,7 @@
 > cores) and uses more RSS. Re-measure on your own hardware before quoting any
 > of this. A live 1.3.x run is recorded separately in
 > [Current build: hAP ax3](#current-build-hap-ax3-13x); do not mix the two. The
-> Xray engine path still has no hardware run behind it.
+> Xray engine path has a CHR run in the CHR section below; it has no ax3 run yet.
 
 All numbers come from the reference device. Anything marked **TBD** has not been
 measured and must not be quoted as a result.
@@ -152,8 +152,31 @@ Results on this CHR, image `ghcr.io/zebka/v2raymik:1.3.34`:
 
 RouterOS `free-memory` fell to 148.7 MiB with the tunnel up (the container
 runs under its 256 MiB `memory-high` ceiling); CPU load was 4% at idle after
-the connect. No upload/multi-stream numbers were taken on CHR — the hAP ax3
-section above remains the throughput reference.
+the connect.
+
+### Download test on the Turkey direct node — 1.3.34
+
+A second run on the same CHR used a provider subscription with a direct
+Turkey node (`Tr-Direct`, VLESS via the **Xray** engine — the first Xray-path
+run on hardware, and a clean install from `main`, mount renamed to `sata1`
+after the reboot in between; CHR disk mount names are not stable across
+reboots, hence the validation list in the import error). Panel download
+tests, one sequential run per size on the same node, exit country TR each
+time; the panel reports the effective rate over the whole download, which
+is why the bigger sizes read higher:
+
+| Size | Result (panel) |
+| --- | --- |
+| 10 MB | 53.6 Mbps |
+| 50 MB | 70.9 Mbps |
+| 99 MB | 124.3 Mbps |
+
+After connecting that node, three consecutive light-state probes through
+the tunnel answered 204 in 420 ms, 284 ms and 346 ms, with DNS via tunnel
+and no reported problem. These are single-run panel numbers on one node
+from one host network — order-of-magnitude evidence for the CHR/x86 path,
+not a rate to promise. Upload and multi-stream were not measured here; the
+hAP ax3 section above remains the throughput reference.
 
 ## Latency
 
