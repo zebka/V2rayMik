@@ -96,11 +96,29 @@ tunnel are exercised. Storage was the existing USB disk (`usb1`, 8 GiB,
 Single sequential run per size on the 800 MHz CPU — the ceiling here is the
 processor, not the path (the same node read 124.3 Mbps at 99 MB on the CHR).
 
+MTU sweep and a second node (same router, same session, Tr-Direct 50 MB
+panel download per run — single sequential runs, so treat small deltas as
+noise; the same 1400 MTU read 47.3 Mbps in the previous session and
+42.5 Mbps here):
+
+| TUN_MTU | Tr-Direct 50 MB |
+| --- | --- |
+| 1380 | 39.6 Mbps |
+| 1400 | 42.5 Mbps (47.3 in the previous session) |
+| 1420 | 45.1 Mbps |
+| 1450 | 48.9 Mbps |
+
+No cliff anywhere in 1380–1450 on this path; the 800 MHz CPU is the ceiling,
+not the packet size. Other nodes at MTU 1400, same session: `Tr-Tunnel 2`
+(xray) answered 204 at 31.4 Mbps for 10 MB, while `Tr-CF2` (sing-box,
+CDN-fronted) timed out on the 8 s check — node/path-specific, not an install
+problem, since Direct and Tunnel 2 both worked.
+
 ## Not measured yet
 
 - Upload and multi-stream throughput on CHR; iperf3 in either direction
   on the current build.
-- Xray engine on the hAP ax3 (the CHR run above is the only Xray hardware run).
+- Xray engine on the hAP ax3 (CHR and L009 runs above are the Xray hardware runs).
 - Boot time to first tunnelled packet, and ICMP latency to fixed targets.
 
 ## How to reproduce
