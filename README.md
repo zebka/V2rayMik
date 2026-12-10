@@ -41,24 +41,19 @@ Set the mode to `uninstall` and re-import. The script removes the container, vet
 
 ## Supported hardware
 
-Released images: `linux/arm64` (ARMv8 MikroTik) and `linux/amd64` (x86 / CHR).
-Any RouterOS 7.24+ device with the **container** package and a disk should
-work; below are the devices actually tested. Reports from other models —
-with RouterOS version and architecture — are welcome.
+This project is built for **ARM64 (armv8)** and **AMD64 (x86_64)**. **ARMv7**
+and **ARMv5** builds (the EN7562CT CPU) exist as experimental test images
+only. Devices we have actually tested carry a ✅.
 
-### Tested devices
+| Architecture | MikroTik devices | Status |
+| --- | --- | --- |
+| **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, hAP ax2, cAP ax, wAP ax, Chateau ax, RB5009, CCR2004, CCR2116 | **Supported** — released image |
+| **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, hAP ax lite, Audience, wAP ac, cAP ac, RB450Gx4, RB3011, RB4011 | Experimental — test images from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) |
+| **ARMv5 (armel, EN7562CT)** | hEX Refresh, hEX S (2025), hAP ax S | Experimental — test images only; hardware validation still pending |
 
-| Device | Arch | RouterOS | Tested |
-| --- | --- | --- | --- |
-| hAP ax3 | arm64 | 7.25.1 | Full tunnel (`list` scope); up to 127 Mbps down / 81 Mbps up, ~113 MiB RSS under load |
-| L009UiGS | arm64 | 7.25.2 | Manual-scope install beside existing containers; panel, tunnel connect, downloads 34–69 Mbps by node |
-| CHR (Hyper-V VM) | x86_64 | 7.25.2 | End-to-end install on a second disk; panel downloads up to 124 Mbps |
-
-Full numbers and caveats: [benchmarks](docs/benchmarks.md).
-
-**Experimental:** ARMv7 and ARMv5 images are built from the `port/armv5`
-branch (`ghcr.io/zebka/v2raymik-armtest`) and are not part of a production
-release yet; EN7562CT hardware validation is still pending.
+CHR (x86_64) needs no row: tested end-to-end on CHR 7.25.2 (Hyper-V) —
+install, panel and tunnel with panel downloads up to 124 Mbps; full numbers
+in [benchmarks](docs/benchmarks.md).
 
 ## Versions and protocols
 
