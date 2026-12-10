@@ -112,7 +112,10 @@ No cliff anywhere in 1380–1450 on this path; the 800 MHz CPU is the ceiling,
 not the packet size. Other nodes at MTU 1400, same session: `Tr-Tunnel 2`
 (xray) answered 204 at 31.4 Mbps for 10 MB, while `Tr-CF2` (sing-box,
 CDN-fronted) timed out on the 8 s check — node/path-specific, not an install
-problem, since Direct and Tunnel 2 both worked.
+problem, since Direct and Tunnel 2 both worked. The Germany node (`De-1`,
+xray) at MTU 1450 read **69.2 Mbps** for 99 MB with exit DE — faster than
+Tr-Direct on the same router, so node/path differences dominate the small
+MTU deltas above.
 
 ## Not measured yet
 
