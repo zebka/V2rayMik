@@ -21,6 +21,24 @@ The generator only writes `:global` lines, nothing is sent to a server. Re-runni
 
 Requires RouterOS 7.24+ with the **container** package, an external disk, and a node you already run.
 
+## Scope
+
+| Scope | Tunneled traffic | Router management |
+| --- | --- | --- |
+| `lan` (recommended) | all private LAN clients, with DNS redirected into the tunnel | stays on the main table |
+| `list` | only the IPs in `mik-clients` (editable live in Winbox) | stays on the main table |
+| `all` | LAN and router output, the 1.3.x default | tunneled |
+| `manual` | nothing automatically, you write your own rules | untouched |
+
+## Uninstall
+
+Set the mode to `uninstall` and re-import. The script removes the container, veth, table, routes and rules it created, then resets `MikMode` so a fresh install works in the same terminal.
+
+```rsc
+:global MikMode "uninstall"
+/import file-name=v2raymik.rsc
+```
+
 ## Supported hardware
 
 Released images: `linux/arm64` (ARMv8 MikroTik) and `linux/amd64` (x86 / CHR).
@@ -41,24 +59,6 @@ Full numbers and caveats: [benchmarks](docs/benchmarks.md).
 **Experimental:** ARMv7 and ARMv5 images are built from the `port/armv5`
 branch (`ghcr.io/zebka/v2raymik-armtest`) and are not part of a production
 release yet; EN7562CT hardware validation is still pending.
-
-## Uninstall
-
-Set the mode to `uninstall` and re-import. The script removes the container, veth, table, routes and rules it created, then resets `MikMode` so a fresh install works in the same terminal.
-
-```rsc
-:global MikMode "uninstall"
-/import file-name=v2raymik.rsc
-```
-
-## Scope
-
-| Scope | Tunneled traffic | Router management |
-| --- | --- | --- |
-| `lan` (recommended) | all private LAN clients, with DNS redirected into the tunnel | stays on the main table |
-| `list` | only the IPs in `mik-clients` (editable live in Winbox) | stays on the main table |
-| `all` | LAN and router output, the 1.3.x default | tunneled |
-| `manual` | nothing automatically, you write your own rules | untouched |
 
 ## Versions and protocols
 
