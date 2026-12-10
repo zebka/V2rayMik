@@ -21,6 +21,14 @@ The generator only writes `:global` lines, nothing is sent to a server. Re-runni
 
 Requires RouterOS 7.24+ with the **container** package, an external disk, and a node you already run.
 
+## Supported hardware
+
+| Platform | Status |
+| --- | --- |
+| ARM64 (armv8) MikroTik — e.g. hAP ax family | **Supported.** This is the released image (`linux/arm64`). Measured on a hAP ax3 with RouterOS 7.25.1; see [benchmarks](docs/benchmarks.md). Any arm64 RouterOS 7.24+ device with the container package and a disk should work in principle — the ax3 is the one measured so far, and reports from other models are welcome. |
+| AMD64 (x86 / CHR) | Released image (`linux/amd64`) for CHR and x86 systems; not measured on physical MikroTik hardware. |
+| ARMv7 and ARMv5 (armel) | **Experimental.** Test images are built from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) and are not part of a production release yet; hardware validation (EN7562CT) is still pending. |
+
 ## Uninstall
 
 Set the mode to `uninstall` and re-import. The script removes the container, veth, table, routes and rules it created, then resets `MikMode` so a fresh install works in the same terminal.
