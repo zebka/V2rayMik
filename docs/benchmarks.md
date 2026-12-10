@@ -76,46 +76,36 @@ the connect.
 
 ## L009UiGS (arm64) — manual-scope test
 
-Install test on a production L009UiGS (ARM64, 2×800 MHz, 512 MiB RAM,
-RouterOS 7.25.2) that already runs two other containers, using scope
-`manual` on purpose: the import then changes no mangle, FastTrack or DNS
-state, so existing traffic is untouched while the container, panel and
-tunnel are exercised. Storage was the existing USB disk (`usb1`, 8 GiB,
-~6.6 GiB free). The pre-existing containers (`passchange-mikrotik`,
-`speedketchup`) and their veths were left alone throughout.
+Production L009UiGS (ARM64, 2×800 MHz, 512 MiB, RouterOS 7.25.2) with two
+other containers already running, tested with scope `manual` (no mangle,
+FastTrack or DNS changes) on the existing USB disk `usb1` (8 GiB, ~6.6 GiB
+free). Existing containers and veths untouched throughout.
 
-| Check | Result |
-| --- | --- |
-| Import (manual scope) | completes; pull from GHCR, container starts, healthcheck `good` |
-| Panel | HTTP 200 on `:8081` (also reached over the WireGuard address); version 1.3.34 |
-| Subscription | 10 entries parsed from the provider sub |
-| Node test, `Tr-Direct` (10 / 50 / 99 MB, panel) | code 204, exit TR, Xray engine — 33.6 / 47.3 / 45.8 Mbps |
-| Connect | ok; three live probes 542 / 341 / 336 ms, DNS via tunnel, no problem reported |
-| Router after test | free memory 259.8 MiB of 512 MiB, CPU 2% idle; other containers untouched |
+- Import + GHCR pull: ok; healthcheck `good`.
+- Panel: HTTP 200 on `:8081`, version 1.3.34 (also reached over WireGuard).
+- Subscription: 10 provider entries parsed.
+- Connect (Tr-Direct): ok, probes 542 / 341 / 336 ms, DNS via tunnel.
+- Router after test: 259.8 MiB free of 512 MiB, CPU 2% idle.
 
-Single sequential run per size on the 800 MHz CPU — the ceiling here is the
-processor, not the path (the same node read 124.3 Mbps at 99 MB on the CHR).
+Panel download tests (all code 204, exit TR, unless noted; single sequential
+runs — the 1400 row shows the run-to-run spread):
 
-MTU sweep and a second node (same router, same session, Tr-Direct 50 MB
-panel download per run — single sequential runs, so treat small deltas as
-noise; the same 1400 MTU read 47.3 Mbps in the previous session and
-42.5 Mbps here):
+| Node | Engine | TUN_MTU | Size | Result |
+| --- | --- | --- | --- | --- |
+| Tr-Direct | xray | 1400 | 10 MB | 33.6 Mbps |
+| Tr-Direct | xray | 1400 | 50 MB | 47.3, then 42.5 Mbps |
+| Tr-Direct | xray | 1400 | 99 MB | 45.8 Mbps |
+| Tr-Direct | xray | 1380 | 50 MB | 39.6 Mbps |
+| Tr-Direct | xray | 1420 | 50 MB | 45.1 Mbps |
+| Tr-Direct | xray | 1450 | 50 MB | 48.9 Mbps |
+| Tr-Tunnel 2 | xray | 1400 | 10 MB | 31.4 Mbps |
+| Tr-CF2 | sing-box | 1400 | 50 MB | timeout (code 0) |
+| De-1 | xray | 1450 | 99 MB | 69.2 Mbps (exit DE) |
 
-| TUN_MTU | Tr-Direct 50 MB |
-| --- | --- |
-| 1380 | 39.6 Mbps |
-| 1400 | 42.5 Mbps (47.3 in the previous session) |
-| 1420 | 45.1 Mbps |
-| 1450 | 48.9 Mbps |
-
-No cliff anywhere in 1380–1450 on this path; the 800 MHz CPU is the ceiling,
-not the packet size. Other nodes at MTU 1400, same session: `Tr-Tunnel 2`
-(xray) answered 204 at 31.4 Mbps for 10 MB, while `Tr-CF2` (sing-box,
-CDN-fronted) timed out on the 8 s check — node/path-specific, not an install
-problem, since Direct and Tunnel 2 both worked. The Germany node (`De-1`,
-xray) at MTU 1450 read **69.2 Mbps** for 99 MB with exit DE — faster than
-Tr-Direct on the same router, so node/path differences dominate the small
-MTU deltas above.
+No MTU cliff in 1380–1450: the spread is within run-to-run variance, and the
+ceiling is the 800 MHz CPU (the same Tr-Direct node read 124.3 Mbps at
+99 MB on the CHR). The Tr-CF2 timeout is node/path-specific — Direct,
+Tunnel 2 and De-1 all worked in the same session.
 
 ## Not measured yet
 
