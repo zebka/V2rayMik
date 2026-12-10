@@ -129,8 +129,10 @@
 # Optional panel password. Empty (the default) means no password: anyone on
 # the LAN can use the panel, which is the documented trade-off. Set a token
 # only if your LAN has guests you do not trust with node switching; the panel
-# then asks for it once per browser. Changing it takes effect after the next
-# container restart (/container restart v2raymik).
+# then asks for it once per browser. To change or remove it: set the global,
+# re-import (which syncs it into the container's ADMIN_TOKEN env), then
+# restart the container once. Editing the env list by hand does not survive
+# the next import, which overwrites it from this global (empty removes it).
 :if ([:typeof $MikAdminToken] = "nothing") do={ :global MikAdminToken "" }
 :if ([:typeof $MikAllowContainerToLan] = "nothing") do={ :global MikAllowContainerToLan false }
 :if ([:typeof $MikBridge] = "nothing") do={ :global MikBridge "containers" }

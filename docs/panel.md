@@ -86,7 +86,10 @@ its owner has gone. The 10 MB test uses ~10 MB of traffic, the 99 MB test
   (`X-Admin-Token` header). API callers also need
   `X-Requested-With: XMLHttpRequest` on every POST; without a token set that
   header is the only requirement, and it blocks cross-origin form posts from
-  malicious websites visited on the LAN.
+  malicious websites visited on the LAN. To change or remove the token, set
+  `MikAdminToken` on the router, re-import and restart the container once
+  (see the install guide); browsers holding the old token are asked again
+  after a 401.
 - **Check for update**: asks GitHub for the newest release and compares it with
   the container version. It only reads; it changes nothing. If a newer release
   exists, the panel shows two commands to run on the router: first

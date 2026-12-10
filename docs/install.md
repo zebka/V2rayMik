@@ -256,5 +256,10 @@ Two cases need more than the import alone:
   through the GitHub release body.
 - **Panel password (`MikAdminToken`).** Set `:global MikAdminToken "..."`
   before importing to require a token in the panel (empty means no password,
-  the default). Changing it needs one `/container restart v2raymik`
-  afterwards; clearing it and restarting returns to no-password mode.
+  the default). To change or remove it later: set the global to the new value
+  (or `""`), re-import `v2raymik.rsc` so the import syncs it into the
+  container's `ADMIN_TOKEN` environment variable, then restart the container
+  once (`/container restart v2raymik`). Do not edit the container's
+  environment list by hand instead: the next import overwrites it from
+  `MikAdminToken`, and an empty global removes it, returning to no-password
+  mode. Browsers that saved the old token get a 401 and are asked again.
