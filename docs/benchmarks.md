@@ -74,7 +74,7 @@ RouterOS `free-memory` fell to 148.7 MiB with the tunnel up (under the
 container's 256 MiB `memory-high` ceiling); CPU load was 4% at idle after
 the connect.
 
-## farhangian (L009UiGS, arm64) — manual-scope test
+## L009UiGS (arm64) — manual-scope test
 
 Install test on a production L009UiGS (ARM64, 2×800 MHz, 512 MiB RAM,
 RouterOS 7.25.2) that already runs two other containers, using scope
