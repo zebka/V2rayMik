@@ -51,9 +51,11 @@
 
 | معماری | دستگاه‌های میکروتیک | وضعیت |
 | --- | --- | --- |
-| **ARMv8 (arm64)** | ✅ hAP ax3، ✅ L009UiGS، hAP ax2، cAP ax، wAP ax، Chateau ax، RB5009، CCR2004، CCR2116 | **پشتیبانی می‌شود** — ایمیج منتشرشده |
-| **ARMv7 (arm32v7)** | hAP ac2، hAP ac3، hAP ax lite، Audience، wAP ac، cAP ac، RB450Gx4، RB3011، RB4011 | آزمایشی — ایمیج تست از شاخهٔ `port/armv5` |
+| **ARMv8 (arm64)** | ✅ hAP ax3، ✅ L009UiGS، Chateau ax، RB5009، CCR2004، CCR2116، ⚠️ hAP ax2، ⚠️ cAP ax، ⚠️ wAP ax | **پشتیبانی می‌شود** — ایمیج منتشرشده |
+| **ARMv7 (arm32v7)** | hAP ac2، hAP ac3، RB450Gx4، RB3011، RB4011، ⚠️ hAP ax lite، ⚠️ Audience، ⚠️ wAP ac، ⚠️ cAP ac | آزمایشی — ایمیج تست از شاخهٔ `port/armv5` |
 | **ARMv5 (armel، ‏EN7562CT)** | hEX Refresh، ‏hEX S (2025)، ‏hAP ax S | آزمایشی — فقط ایمیج تست؛ تست روی سخت‌افزار واقعی هنوز انجام نشده |
+
+⚠️ یعنی اسلات توسعهٔ USB/microSD ندارد. این مدل‌ها چون حافظهٔ جانبی نمی‌گیرند برای این پروژه مناسب نیستند، حتی اگر معماری پردازنده‌شان با ایمیج جور باشد.
 
 CHR (x86_64) ردیف جدا ندارد: روی CHR 7.25.2 (Hyper-V) سرتاسری تست شده — نصب، پنل و تونل با دانلود پنل تا 124 Mbps؛ اعداد کامل در [بنچمارک‌ها](docs/benchmarks.md).
 

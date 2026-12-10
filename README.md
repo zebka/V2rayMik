@@ -47,9 +47,13 @@ only. Devices we have actually tested carry a ✅.
 
 | Architecture | MikroTik devices | Status |
 | --- | --- | --- |
-| **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, hAP ax2, cAP ax, wAP ax, Chateau ax, RB5009, CCR2004, CCR2116 | **Supported** — released image |
-| **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, hAP ax lite, Audience, wAP ac, cAP ac, RB450Gx4, RB3011, RB4011 | Experimental — test images from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) |
+| **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, Chateau ax, RB5009, CCR2004, CCR2116, ⚠️ hAP ax2, ⚠️ cAP ax, ⚠️ wAP ax | **Supported** — released image |
+| **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, RB450Gx4, RB3011, RB4011, ⚠️ hAP ax lite, ⚠️ Audience, ⚠️ wAP ac, ⚠️ cAP ac | Experimental — test images from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) |
 | **ARMv5 (armel, EN7562CT)** | hEX Refresh, hEX S (2025), hAP ax S | Experimental — test images only; hardware validation still pending |
+
+⚠️ = no USB/microSD expansion slot. Those models cannot take the external
+disk this project needs, so they are not suitable here even though their CPU
+architecture matches an image.
 
 CHR (x86_64) needs no row: tested end-to-end on CHR 7.25.2 (Hyper-V) —
 install, panel and tunnel with panel downloads up to 124 Mbps; full numbers
