@@ -130,6 +130,12 @@ any fresh install:
   old disk name and the container failed with "prepare root dir" until the
   mount `src` was corrected by hand. The import now repoints the mount when
   its `src` differs from the current data dir.
+- Uninstall on this CHR stopped at the veth removal: with the container
+  already removed, `/interface veth remove` kept answering "in use by
+  container" (even disabled) — a reboot is what releases it. The uninstall
+  now retries the removal and then warns and continues, so the DNS restore
+  and the `MikMode` reset are no longer skipped when the veth sticks. The
+  leftover `veth-mik` was removed after a reboot.
 
 Results on this CHR, image `ghcr.io/zebka/v2raymik:1.3.34`:
 

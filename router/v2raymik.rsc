@@ -321,7 +321,20 @@
     }
   }
   :if ([:len [/interface veth find where name=$MikVeth]] > 0) do={
-    /interface veth remove [find where name=$MikVeth]
+    # Removing the container does not always release the veth immediately:
+    # measured on CHR 7.25.2, the remove kept answering "in use by container"
+    # (even disabled, with no container left) until a reboot. Retry a while,
+    # then warn and continue — aborting here would skip the DNS restore and
+    # the MikMode reset below, which matter more than a leftover veth.
+    :local vethRemoved false
+    :for i from=1 to=20 do={
+      :if ($vethRemoved = false) do={
+        :do { /interface veth remove [find where name=$MikVeth]; :set vethRemoved true } on-error={ :delay 1s }
+      }
+    }
+    :if ($vethRemoved = false) do={
+      :log warning ("v2raymik: could not remove veth " . $MikVeth . " (still in use by a container?); reboot the router and remove it by hand if it stays")
+    }
   }
 
   # now that the veth is gone, the fib tables have no routes left either

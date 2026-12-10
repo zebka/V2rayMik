@@ -8,6 +8,10 @@
   after a failed first import). Previously the stale path made the container
   fail to prepare its root dir. Measured on a CHR 7.25.2 test install; see
   the CHR section in `docs/benchmarks.md`.
+- Uninstall no longer aborts when the veth remove sticks: on CHR 7.25.2 the
+  removal kept answering "in use by container" after the container was gone
+  (until a reboot), which skipped the DNS restore. The uninstall retries,
+  then warns and continues.
 
 ## 1.3.34 - 2026-12-09
 

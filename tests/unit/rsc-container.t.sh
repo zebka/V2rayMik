@@ -47,3 +47,10 @@ assert_eq "$(has 'value=$MikAdminToken')" "yes" "ADMIN_TOKEN takes the knob's va
 # The import must repoint it at the current data dir. Measured on CHR.
 assert_eq "$(has '/container mounts set ')" "yes" "a changed data dir repoints the mount"
 assert_eq "$(has 'src=$dataDir')" "yes" "the mount src is corrected to the current data dir"
+
+# Uninstall must not abort on a stuck veth: on CHR 7.25.2 the veth remove
+# kept answering "in use by container" after the container was already gone
+# (until a reboot), and aborting there skipped the DNS restore. Retry, then
+# warn and continue.
+assert_eq "$(has 'vethRemoved')" "yes" "uninstall retries the veth remove"
+assert_eq "$(has 'still in use by a container?')" "yes" "uninstall warns instead of aborting on a stuck veth"
