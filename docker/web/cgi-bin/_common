@@ -12,6 +12,7 @@ _APP=${APP_DIR:-/app}
 
 DATA_DIR=${DATA_DIR:-/data}
 SUB_FILE=${SUB_FILE:-$DATA_DIR/sub.txt}
+SUB_LIST_CACHE=${SUB_LIST_CACHE:-$DATA_DIR/sub-list.json}
 STATE_FILE=${STATE_FILE:-$DATA_DIR/state.json}
 STATUS_FILE=${STATUS_FILE:-$DATA_DIR/status.json}
 

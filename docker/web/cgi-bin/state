@@ -39,6 +39,8 @@ version=$(cat /app/VERSION 2>/dev/null || echo "dev")
 singbox=$(cat /app/SINGBOX_VERSION 2>/dev/null || echo "unknown")
 xray=$(cat /app/XRAY_VERSION 2>/dev/null || echo "unknown")
 
-list=$(subs_list "$SUB_FILE")
+list='{"entries":[]}'
+# Cached: a full poll re-parsing the subscription pegged jq on slow CPUs.
+[ "$light" = "true" ] || list=$(subs_list_cached "$SUB_FILE")
 
 ok_json "{\"ok\":true,\"gen\":\"$(json_escape "$gen")\",\"count\":$count,\"label\":\"$(json_escape "$label")\",\"index\":$index,\"engine\":\"$(json_escape "$engine")\",\"run_engine\":\"$(json_escape "$run_engine")\",\"testing\":$testing,\"tun\":$tun,\"problem\":\"$(json_escape "$problem")\",\"container\":\"$(json_escape "${CONTAINER_NAME:-v2raymik}")\",\"dns_via_tunnel\":$dns_via_tunnel,\"version\":\"$(json_escape "$version")\",\"singbox\":\"$(json_escape "$singbox")\",\"xray\":\"$(json_escape "$xray")\",\"list\":$list}"
