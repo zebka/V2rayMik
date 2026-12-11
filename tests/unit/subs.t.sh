@@ -56,6 +56,32 @@ assert_eq "$(subs_count "$D/placeholder.txt")" "0" "loopback placeholder not cou
 assert_eq "$(subs_count "$D/plain.txt")" "2" "count counts usable links"
 assert_eq "$(subs_count "$D/missing.txt")" "0" "missing file counts zero"
 
+# --- list cache --------------------------------------------------------------
+# Parsing used to run on every state poll (two full passes: count + list),
+# which pegged jq on slow CPUs. The panel subscription is parsed once into
+# $DATA_DIR/sub-list.json keyed by md5; count and list then read the cache.
+export DATA_DIR="$D/data"
+mkdir -p "$DATA_DIR"
+printf '%s\n' \
+  'vless://u@203.0.113.9:443?type=xhttp&path=/x&security=reality&sni=r.test&pbk=pub&sid=abcd#Rly' \
+  'vless://11111111-1111-4111-8111-111111111111@203.0.113.9:443?type=tcp&security=tls&sni=s.test#Plain' \
+  'hy2://pw@198.51.100.7:22001?sni=h.test#HY2' \
+  'tuic://abc:def@192.0.2.5:10443?sni=t.test#TUIC' \
+  > "$DATA_DIR/sub.txt"
+out=$(subs_list_cached "$DATA_DIR/sub.txt")
+printf '%s' "$out" | jq -e '.entries | length == 4' >/dev/null || fail "cached list must have 4 entries"
+[ -s "$DATA_DIR/sub-list.json" ] || fail "cache file was not written"
+[ -s "$DATA_DIR/sub-list.json.gen" ] || fail "cache gen file was not written"
+assert_eq "$(subs_count "$DATA_DIR/sub.txt")" "4" "cached count"
+assert_eq "$(subs_list_cached "$DATA_DIR/sub.txt")" "$out" "second read hits the cache unchanged"
+# Corrupt gen -> rebuild still returns the right list.
+printf 'stale\n0\n' > "$DATA_DIR/sub-list.json.gen"
+out2=$(subs_list_cached "$DATA_DIR/sub.txt")
+printf '%s' "$out2" | jq -e '.entries | length == 4' >/dev/null || fail "stale gen must rebuild the cache"
+# Changed payload invalidates by md5.
+cp "$D/plain.txt" "$DATA_DIR/sub.txt"
+assert_eq "$(subs_count "$DATA_DIR/sub.txt")" "2" "count follows a changed payload"
+
 # --- why a payload was rejected ----------------------------------------------
 # The operator has to be able to tell a dead provider from a wrong URL, so the
 # wording is part of the interface.

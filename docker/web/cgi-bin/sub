@@ -90,6 +90,10 @@ fi
 chmod 600 "$tmp"
 mv -f "$tmp" "$SUB_FILE"
 
+# Build the list cache now, while the payload is in hand; state then only
+# reads it. The count above came from the fresh parse, so reuse the cache
+# it just wrote rather than parsing a third time.
+subs_ensure_cache "$SUB_FILE"
 gen=$(gen_of "$SUB_FILE")
-list=$(subs_list "$SUB_FILE")
+list=$(subs_list_cached "$SUB_FILE")
 ok_json "{\"ok\":true,\"gen\":\"$(json_escape "$gen")\",\"count\":$count,\"list\":$list}"

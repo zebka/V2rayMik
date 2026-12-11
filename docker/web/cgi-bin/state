@@ -68,6 +68,7 @@ singbox=$(cat /app/SINGBOX_VERSION 2>/dev/null || echo "unknown")
 xray=$(cat /app/XRAY_VERSION 2>/dev/null || echo "unknown")
 
 list='{"entries":[]}'
-[ "$light" = "true" ] || list=$(subs_list "$SUB_FILE")
+# Cached: a full poll re-parsing the subscription pegged jq on slow CPUs.
+[ "$light" = "true" ] || list=$(subs_list_cached "$SUB_FILE")
 
 ok_json "{\"ok\":true,\"gen\":\"$(json_escape "$gen")\",\"count\":$count,\"label\":\"$(json_escape "$label")\",\"index\":$index,\"engine\":\"$(json_escape "$engine")\",\"run_engine\":\"$(json_escape "$run_engine")\",\"testing\":$testing,\"tun\":$tun,\"problem\":\"$(json_escape "$problem")\",\"endpoint_ip\":\"$(json_escape "$endpoint_ip")\",\"endpoint_port\":\"$(json_escape "$endpoint_port")\",\"probe_ok\":$probe_ok,\"probe_ms\":\"$(json_escape "$probe_ms")\",\"container\":\"$(json_escape "${CONTAINER_NAME:-v2raymik}")\",\"dns_via_tunnel\":$dns_via_tunnel,\"version\":\"$(json_escape "$version")\",\"singbox\":\"$(json_escape "$singbox")\",\"xray\":\"$(json_escape "$xray")\",\"list\":$list}"
