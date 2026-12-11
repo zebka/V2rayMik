@@ -71,6 +71,24 @@ admin_tunnel_ok() {
   [ "$code" = "204" ]
 }
 
+# tunnel_probe — prints "<http-code> <ms>" for one real request through the
+# tunnel (no binding: the half-default tun routes carry it). The panel's
+# Health section uses it to report traffic truth instead of config intent:
+# "tun0 exists" and "the node passes traffic" are different claims, and only
+# the second one tells the operator whether a switch is needed.
+tunnel_probe() {
+  out=$(curl -s -o /dev/null --max-time "${ADMIN_PROBE_TIMEOUT:-5}" \
+          -w '%{http_code} %{time_total}' \
+          "${ADMIN_PROBE_URL:-http://connectivitycheck.gstatic.com/generate_204}" \
+          2>/dev/null) || true
+  code=${out%% *}
+  secs=${out##* }
+  case "$code" in ''|*[!0-9]*) code=0 ;; esac
+  case "$secs" in ''|*[!0-9.]*) secs=0 ;; esac
+  ms=$(awk -v s="$secs" 'BEGIN { printf "%d", s * 1000 + 0.5 }')
+  printf '%s %s' "$code" "${ms:-0}"
+}
+
 # plan_routes <endpoint-ip> [tun] [eth] [gateway]
 # The endpoint bypass MUST go via the default gateway. `dev <eth>` would make the
 # endpoint on-link, and the container would ARP for a host that is not on its
