@@ -39,16 +39,22 @@ ENV DEBIAN_FRONTEND=noninteractive
 #   xxd           links.sh decodes hysteria2 pinSHA256 with `xxd -r -p`, which
 #                 Alpine got from busybox-extras and Debian does not ship in
 #                 coreutils; without it that link type fails at runtime.
+#   dnsutils      nslookup, which routes.sh uses to resolve node hostnames at
+#                 start, connect and test time. Alpine's busybox carried it;
+#                 Debian splits it into dnsutils. Without it every hostname
+#                 node fails with "resolve failed" while the IP-literal
+#                 subscription fetch (curl) keeps working — measured on a
+#                 real hAP ax S, where both engines hit exactly that.
 # The httpd symlink puts the busybox applet on PATH: admin.sh looks up `httpd`
 # by name. The check after it fails the build if any tool is missing, instead
 # of producing an image whose panel or tunnel silently does not come up.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl jq iproute2 busybox coreutils netcat-openbsd \
-      wget unzip procps xxd \
+      wget unzip procps xxd dnsutils \
  && rm -rf /var/lib/apt/lists/* \
  && ln -sf /bin/busybox /usr/local/bin/httpd \
- && command -v ip jq curl busybox nc wget pidof base64 sort unzip xxd \
+ && command -v ip jq curl busybox nc wget pidof base64 sort unzip xxd nslookup \
  && busybox httpd --help >/dev/null 2>&1
 
 # sing-box armv5 asset and digest, as published for v1.14.4.
