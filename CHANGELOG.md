@@ -1,8 +1,25 @@
 # Changelog
-## Unreleased
+## 1.3.35 - 2026-12-12
 
 ### Fixed
 
+- **REALITY nodes route to Xray.** Upstream sing-box strips `X25519MLKEM768`
+  from the REALITY ClientHello (`SagerNet/sing-box#4520`), while Xray servers
+  >= 26.9.8 may require that group — plain REALITY vless links therefore
+  failed with `reality verification failed` while the identical link passed
+  via Xray (measured on EN7562CT hardware with the clock corrected). Every
+  `security=reality` vless/trojan link, and any link with a truthy
+  `support-x25519mlkem768`, now goes to Xray (including links that omit the
+  flag on ML-KEM servers); `spx` is preserved as `spiderX`. Trojan REALITY
+  without `pbk` now fails explicitly instead of silently downgrading to TLS.
+- **Subscription-list cache is versioned (`v2:<md5>`).** Engine routing is
+  part of what a cached row means, so the cache rebuilds once after this
+  update instead of serving stale `sing-box` tags for links that now route
+  to Xray.
+- **Portable `%XX` decoding and Clash parsing on dash/mawk** (Debian armv5):
+  `url_decode`/`urldecode` no longer rely on `printf %b` or awk
+  `sprintf("%c")` tables, the Clash stage feeds its loop from a temp file,
+  and empty decode pipelines no longer abort `set -e` callers.
 - Re-imports now repoint the `/data` mount when its `src` no longer matches
   the current disk (mount renamed after a reboot, or `MikDisk` corrected
   after a failed first import). Previously the stale path made the container
@@ -12,6 +29,13 @@
   removal kept answering "in use by container" after the container was gone
   (until a reboot), which skipped the DNS restore. The uninstall retries,
   then warns and continues.
+
+### Upgrade
+
+- If a REALITY node is already active in `/data/state.json` under `sing-box`,
+  reselect/re-connect it once in the panel after updating so `state.json`
+  switches it to `xray`. Displayed engine tags and new connects pick up the
+  routing change immediately; the stored outbound does not rewrite itself.
 
 ## 1.3.34 - 2026-12-09
 
