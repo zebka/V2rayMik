@@ -1,6 +1,6 @@
 # Benchmarks
 
-Measured numbers only, on the two devices below. Everything is a single-run
+Measured numbers only, on the devices below. Everything is a single-run
 observation on one node and one link — re-measure on your own hardware before
 quoting any of it. Image tag and RouterOS version are noted with each run.
 
@@ -107,11 +107,49 @@ ceiling is the 800 MHz CPU (the same Tr-Direct node read 124.3 Mbps at
 99 MB on the CHR). The Tr-CF2 timeout is node/path-specific — Direct,
 Tunnel 2 and De-1 all worked in the same session.
 
+## hAP ax S (EN7562CT, arm32v5) — experimental test image
+
+Borrowed hAP ax S (E62iUGS-2axD5axT, EN7562CT, 2 CPU, 512 MiB, RouterOS
+7.24.8 long-term) behind a SIM-card modem — the uplink is mobile data, so
+absolute numbers here are **not** comparable with the fiber numbers above.
+Test image: `ghcr.io/zebka/v2raymik-armtest:armv5-86c96a8…` (port/armv5
+branch, `MikScope manual`, USB disk `usb1`, TUN_MTU 1400). The container
+package was not installed; it was fetched for 7.24.8 (arm package) and
+installed with a reboot. Device-mode already allowed containers.
+
+What was measured:
+
+- Import + GHCR pull: completes; container starts; panel answers on
+  `:8081` (via the WireGuard address). RouterOS healthcheck `good`.
+- Subscription: 10 provider entries parsed (same sub as the CHR/L009 runs).
+- Before the dnsutils fix in the armv5 image, every hostname node failed
+  with `resolve failed` on both engines while the IP-literal subscription
+  fetch (curl) worked — BusyBox on Alpine carried `nslookup`, Debian splits
+  it out, and the armv5 Dockerfile missed it. Fixed in `fafe755`.
+- After the fix, panel `state` first poll re-parsed the subscription; with
+  the list cache (`53de84c`/`027c9d2`) a full state poll dropped from
+  ~82 s to ~2.2 s on this CPU.
+- Node tests (panel, 10 MB):
+  - Tr-Direct (Xray): code 204, exit TR — 10.1 Mbps, then 12.9 Mbps at
+    50 MB, 11.4 Mbps in the final cached-image run.
+  - USA / NL (sing-box): `reality verification failed`.
+  - Tr-CF2 (sing-box): `timed out after 8s`.
+- CPU during the final tests: 0–1% load, 274–296 MiB free of 512 MiB —
+  the CPU is not the bottleneck here; the SIM uplink and node paths are.
+
+So on real EN7562CT hardware the experimental armv5 image installs, serves
+the panel, resolves hostnames (after `fafe755`), caches the list, and
+tunnels through the Xray engine. The sing-box failures above are recorded
+as measured; whether they are node/path-specific or sing-box-on-armv5
+specific needs a sing-box node known-good on another device over the same
+SIM uplink before it can be called one way or the other. Do not quote the
+Mbps figures as device capability.
+
 ## Not measured yet
 
 - Upload and multi-stream throughput on CHR; iperf3 in either direction
   on the current build.
-- Xray engine on the hAP ax3 (CHR and L009 runs above are the Xray hardware runs).
+- Xray engine on the hAP ax3 (CHR, L009 and hAP ax S runs above are the Xray hardware runs).
 - Boot time to first tunnelled packet, and ICMP latency to fixed targets.
 
 ## How to reproduce
