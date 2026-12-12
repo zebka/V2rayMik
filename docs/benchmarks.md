@@ -4,6 +4,29 @@ Measured numbers only, on the devices below. Everything is a single-run
 observation on one node and one link — re-measure on your own hardware before
 quoting any of it. Image tag and RouterOS version are noted with each run.
 
+## CPU and RAM under load — read before you run it
+
+CPU percentages below are whole-router readings (`cpu-load`, the sum of all
+cores as RouterOS reports it), not a per-core figure and not a promise for
+your device. They depend on the CPU, the node and protocol, the tunnel MTU,
+how many other clients and containers share the router, and — for the
+panel numbers — whether the subscription list is already cached. Treat
+them as orders of magnitude from the measured runs, and check
+`/system resource print` (and the container's `memory-current`) on your own
+hardware before leaving it unattended.
+
+| Device | Idle (no tunnel / panel only) | Under load (tunnel carrying traffic) |
+| --- | --- | --- |
+| hAP ax3 (arm64, 1 GB) | not recorded separately | ~0.7% router CPU at ~113.4 MiB container RSS during the Speedtest runs below |
+| CHR x86_64 (2 vCPU, 1536 MiB) | 4% after connect | not separately sampled during downloads; free memory fell to 148.7 MiB with the tunnel up |
+| L009UiGS (arm64, 2×800 MHz, 512 MiB) | 2% after the manual-scope test | single sequential panel downloads; the 800 MHz CPU, not the path, was the ceiling |
+| hAP ax S (EN7562CT arm32v5, 512 MiB, SIM uplink) | 0–1% with the container up but no active node; ~1% in later idle samples | panel parsing before the list cache briefly pegged `jq` (~80% in WinBox Profile); after the cache, full `state` polls dropped from ~82 s to ~2.2 s. Tunnel downloads were uplink-bound (10–13 Mbps), so no saturated-CPU throughput number exists for this device. |
+
+Use on a device you do not own, cannot reach, or cannot afford to have slow
+or reboot is **your responsibility**: monitor CPU and memory after install,
+keep the subscription list cache enabled (it is on by default), and do not
+assume a percentage from another CPU, node or network transfers to yours.
+
 ## hAP ax3 (arm64) — 1.3.x
 
 | Item | Value |

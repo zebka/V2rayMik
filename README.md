@@ -45,11 +45,17 @@ This project is built for **ARM64 (armv8)** and **AMD64 (x86_64)**. **ARMv7**
 and **ARMv5** builds (the EN7562CT CPU) exist as experimental test images
 only. Devices we have actually tested carry a ✅.
 
+> 🧪 **ARMv5 / EN7562CT is experimental.** Before installing on any ARMv5
+> device, read the [benchmarks](docs/benchmarks.md) section for the hAP ax S
+> run — CPU behaviour, the SIM-uplink caveat, and what did and did not work
+> are recorded there. Running it on a borrowed or production router is your
+> responsibility.
+
 | Architecture | MikroTik devices | Status |
 | --- | --- | --- |
 | **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, Chateau ax, RB5009, CCR2004, CCR2116, ⚠️ hAP ax2, ⚠️ cAP ax, ⚠️ wAP ax | **Supported** — released image |
 | **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, RB450Gx4, RB3011, RB4011, ⚠️ hAP ax lite, ⚠️ Audience, ⚠️ wAP ac, ⚠️ cAP ac | Experimental — test images from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) |
-| **ARMv5 (armel, EN7562CT)** | ✅ hAP ax S, hEX Refresh, hEX S (2025) | Experimental — test images only; first hardware run done (install, panel, Xray tunnel over a SIM uplink; sing-box REALITY nodes failed) — see [benchmarks](docs/benchmarks.md) |
+| 🧪 **ARMv5 (armel, EN7562CT)** | ✅ hAP ax S, hEX Refresh, hEX S (2025) | Experimental — test images only; first hardware run done (install, panel, Xray tunnel over a SIM uplink; sing-box REALITY nodes failed) — **read [benchmarks](docs/benchmarks.md) first** |
 
 ⚠️ = no USB/microSD expansion slot. Those models cannot take the external
 disk this project needs, so they are not suitable here even though their CPU
