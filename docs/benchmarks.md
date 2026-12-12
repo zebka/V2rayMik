@@ -1,93 +1,42 @@
 # Benchmarks
 
-> **Read this first.** The legacy numbers below were measured on the 1.0.x
-> build — the five-file layout with the `iran-ips` split, sing-box only. Since
-> 1.2.0 the gateway is full-tunnel, carries **two engines**, and has no ISP
-> fallback; nothing here transfers automatically. The image is bigger (both
-> cores) and uses more RSS. Re-measure on your own hardware before quoting any
-> of this. A live 1.3.x run is recorded separately in
-> [Current build: hAP ax3](#current-build-hap-ax3-13x); do not mix the two. The
-> Xray engine path still has no hardware run behind it.
+Measured numbers only, on the devices below. Everything is a single-run
+observation on one node and one link — re-measure on your own hardware before
+quoting any of it. Image tag and RouterOS version are noted with each run.
 
-All numbers come from the reference device. Anything marked **TBD** has not been
-measured and must not be quoted as a result.
+## CPU and RAM under load — read before you run it
 
-## Reference device
+CPU percentages below are whole-router readings (`cpu-load`, the sum of all
+cores as RouterOS reports it), not a per-core figure and not a promise for
+your device. They depend on the CPU, the node and protocol, the tunnel MTU,
+how many other clients and containers share the router, and — for the
+panel numbers — whether the subscription list is already cached. Treat
+them as orders of magnitude from the measured runs, and check
+`/system resource print` (and the container's `memory-current`) on your own
+hardware before leaving it unattended.
 
-| Item | Value |
-| --- | --- |
-| Device | MikroTik hAP ax³ (C53UiG+5HPaxD2HPaxD), arm64 |
-| RouterOS | 7.25.1 |
-| RAM | 1 GB |
-| Storage | USB 2.0 SATA enclosure, ext4, 233 GB |
-| Uplink | DHCP behind a modem (double NAT) |
-| Exit | Xray over TCP (REALITY 8999, WebSocket 2087 via CDN, plain VLESS 8089/3010 all tested) |
-| Split | `iran-ips` on RouterOS, `to-world` table |
+| Device | Idle (no tunnel / panel only) | Under load (tunnel carrying traffic) |
+| --- | --- | --- |
+| hAP ax3 (arm64, 1 GB) | not recorded separately | ~0.7% router CPU at ~113.4 MiB container RSS during the Speedtest runs below |
+| CHR x86_64 (2 vCPU, 1536 MiB) | 4% after connect | not separately sampled during downloads; free memory fell to 148.7 MiB with the tunnel up |
+| L009UiGS (arm64, 2×800 MHz, 512 MiB) | 2% after the manual-scope test | single sequential panel downloads; the 800 MHz CPU, not the path, was the ceiling |
+| hAP ax S (EN7562CT arm32v5, 512 MiB, SIM uplink) | 0–1% with the container up but no active node; ~1% in later idle samples | **50–60% observed under load** during panel/node tests; panel parsing before the list cache briefly pegged `jq` (~80% in WinBox Profile); after the cache, full `state` polls dropped from ~82 s to ~2.2 s. Tunnel downloads were uplink-bound (10–13 Mbps), so no saturated-CPU throughput number exists for this device. |
 
-## Footprint
+Use on a device you do not own, cannot reach, or cannot afford to have slow
+or reboot is **your responsibility**: monitor CPU and memory after install,
+keep the subscription list cache enabled (it is on by default), and do not
+assume a percentage from another CPU, node or network transfers to yours.
 
-| Metric | Value |
-| --- | --- |
-| Image, compressed | 17.5 MB (amd64 build; arm64 measured in Task 12) |
-| Image, uncompressed layers | 64.6 MB (amd64 build) |
-| Container RSS at idle | 10–17 MiB fresh, 21.3 MiB after a day of traffic |
-| Container RSS under load (1.3.x, hAP ax3) | ~113.4 MiB at ~0.7% router CPU |
-| Container size on disk (root-dir) | ~46 MiB |
-| Boot to first tunnelled packet | TBD |
-
-## Throughput
-
-Measured with `iperf3` against the exit server, once per direction, single-stream
-and four-stream. Record the CPU percentage during the run
-(`/system resource print`).
-
-| Test | Result |
-| --- | --- |
-| Download, 1 stream, from the router (`tool fetch`, 9.5 MiB) | **≈ 13 Mbps** |
-| Download, 10 MB through the panel's own test (three nodes, TR) | **30–38 Mbps** |
-| Download, 4 streams | TBD |
-| Upload, 1 stream | TBD |
-| Upload, 4 streams | TBD |
-| CPU during download | TBD |
-
-The first figure is a `tool fetch` of a 10 MB file through the tunnel, from the
-router itself, on 7.25.1, on one early node. The second is the panel's speed test
-on three later nodes (`/cgi-bin/test`: a short-lived Xray, a `generate_204`, then
-a 10 MB download), which is a different method and a different path — treat both
-as order-of-magnitude results, not as a spec. The container eats roughly none of
-the link: the path is the limit.
-
-### Reference: OpenVPN/TCP on the same box
-
-Before Xray, the same device ran OpenVPN over **TCP 9443** to a Turkish server
-(the ISP drops outbound UDP, so WireGuard and L2TP never connected):
-
-| Test | Result |
-| --- | --- |
-| Download, `iperf3`, 1 stream | ~14 Mbps |
-| Upload, `iperf3`, 1 stream | ~15.8 Mbps |
-| Exit | `loc=TR`, verified with `cdn-cgi/trace` |
-
-So 13–14 Mbps was the ceiling of that path at the time; the later Xray nodes
-reached 30–38 on better paths. Upload and four-stream numbers are still to be
-taken on either setup.
-
-## Current build: hAP ax3 (1.3.x)
-
-Measured on the full-tunnel 1.3.x image, not on the 1.0.x build described above.
-The client was on Wi-Fi, the tunnel was in `sing-box`, and no other client was
-active during the runs.
+## hAP ax3 (arm64) — 1.3.x
 
 | Item | Value |
 | --- | --- |
-| Device | MikroTik hAP ax³ (arm64), RouterOS 7.25.1 |
-| RAM | 1 GB |
+| Device | MikroTik hAP ax3 (C53UiG+5HPaxD2HPaxD), RouterOS 7.25.1, 1 GB RAM |
 | Storage | USB (`usb2`) |
 | Scope | `list`, `192.168.30.0/24` on a separate Wi-Fi/bridge |
 | TUN | `TUN_MTU=1400`, `TUN_STACK=mixed` |
-| Memory limit | `memory-high=268435456` (256 MiB), `GOMEMLIMIT=80MiB` |
-| Client | Mobile device on 5 GHz / 802.11ax Wi-Fi |
-| Exit | `sing-box`, US (Kansas City, MO) |
+| Limits | `memory-high=268435456` (256 MiB), `GOMEMLIMIT=80MiB` |
+| Client / exit | Mobile on 5 GHz / 802.11ax Wi-Fi, no other client active; sing-box exit US (Kansas City, MO) |
 | Tool | Speedtest.net, multi-connection |
 
 | Run | Download | Upload | Idle ping | Loaded ping (down / up) |
@@ -95,25 +44,137 @@ active during the runs.
 | 1 (peak) | **127.37 Mbps** | **81.19 Mbps** | 333 ms | 356 ms / 246 ms |
 | 2 (low jitter) | 56.23 Mbps | 62.46 Mbps | 232 ms | 237 ms / 234 ms |
 
-Run 1 is the peak observed on that path. Run 2 is the repeat with the smallest
-change under load: +5 ms down and +2 ms up over idle, so the queue stayed short.
-Both are two observations on one node and one client, not a rate to promise;
-repeat the test on your own link.
+Run 2 is the repeat with the smallest change under load (+5 ms down, +2 ms
+up), so the queue stayed short. Container RSS under load was about
+**113.4 MiB** at roughly **0.7%** router CPU — which is why the older 96 MiB
+ceiling throttled sing-box and 256 MiB does not.
 
-### Memory and CPU under load
+## CHR (x86_64) — 1.3.34
 
-The container sat at about **113.4 MiB** RSS (`memory-current`) while serving
-those runs, at roughly **0.7%** router CPU. That is the reason the older
-96 MiB ceiling throttled `sing-box` under real traffic: 256 MiB leaves ample
-headroom, and the router is nowhere near its CPU limit.
+Clean install test of the released `linux/amd64` image on CHR 7.25.2
+(Hyper-V, AMD 2 vCPU, 1536 MiB RAM), second run included a full tunnel test.
+The CHR system disk stays 89.2 MiB (CHR only auto-grows its system partition
+on the very first boot), so the install used a second formatted 1 GiB virtual
+disk. Its mount name is not stable across reboots (`sata2` became `sata1`) —
+pass the current name as `MikDisk`, or leave `MikDisk` unset to auto-detect.
 
-## Latency
+Findings worth knowing before a fresh CHR install:
 
-| Test | Result |
+- A fresh CHR has `container: no` in device-mode; enabling it needs
+  `/system device-mode update container=yes` plus a VM stop/start to confirm
+  (see [install](install.md)).
+- A re-import after a failed first import now repoints the `/data` mount
+  when its `src` is stale (this CHR measured the "prepare root dir" failure
+  otherwise).
+- Uninstall can stick on the veth removal ("in use by container" even with
+  no container left, until a reboot). It now retries and warns instead of
+  aborting, so the DNS restore still runs.
+
+Results, image `ghcr.io/zebka/v2raymik:1.3.34`:
+
+| Check | Result |
 | --- | --- |
-| ICMP 8.8.8.8 through the tunnel | TBD |
-| ICMP 1.1.1.1 through the tunnel | TBD |
-| RTT to the exit server, direct | TBD |
+| Import + GHCR pull | completes, container starts; second disk 14% used after install |
+| Panel | HTTP 200 on `:8081`; `state` reports 1.3.34 |
+| Subscription + node test | parsed; 10 MB panel test code 204, exit US (hysteria2/sing-box) |
+| Connect (US node) | ok; live probe 204 in 446 ms, DNS via tunnel |
+| RouterOS healthcheck | `good` |
+| Update check | current = latest = 1.3.34 |
+
+Download test on the Turkey direct node (`Tr-Direct`, VLESS via the Xray
+engine — the first Xray-path run on hardware; exit TR each time). The panel
+reports the effective rate over the whole download, so bigger sizes read
+higher. After connecting, three light-state probes through the tunnel
+answered 204 in 420 ms, 284 ms and 346 ms:
+
+| Size | Result (panel) |
+| --- | --- |
+| 10 MB | 53.6 Mbps |
+| 50 MB | 70.9 Mbps |
+| 99 MB | 124.3 Mbps |
+
+RouterOS `free-memory` fell to 148.7 MiB with the tunnel up (under the
+container's 256 MiB `memory-high` ceiling); CPU load was 4% at idle after
+the connect.
+
+## L009UiGS (arm64) — manual-scope test
+
+Production L009UiGS (ARM64, 2×800 MHz, 512 MiB, RouterOS 7.25.2) with two
+other containers already running, tested with scope `manual` (no mangle,
+FastTrack or DNS changes) on the existing USB disk `usb1` (8 GiB, ~6.6 GiB
+free). Existing containers and veths untouched throughout.
+
+- Import + GHCR pull: ok; healthcheck `good`.
+- Panel: HTTP 200 on `:8081`, version 1.3.34 (also reached over WireGuard).
+- Subscription: 10 provider entries parsed.
+- Connect (Tr-Direct): ok, probes 542 / 341 / 336 ms, DNS via tunnel.
+- Router after test: 259.8 MiB free of 512 MiB, CPU 2% idle.
+
+Panel download tests (all code 204, exit TR, unless noted; single sequential
+runs — the 1400 row shows the run-to-run spread):
+
+| Node | Engine | TUN_MTU | Size | Result |
+| --- | --- | --- | --- | --- |
+| Tr-Direct | xray | 1400 | 10 MB | 33.6 Mbps |
+| Tr-Direct | xray | 1400 | 50 MB | 47.3, then 42.5 Mbps |
+| Tr-Direct | xray | 1400 | 99 MB | 45.8 Mbps |
+| Tr-Direct | xray | 1380 | 50 MB | 39.6 Mbps |
+| Tr-Direct | xray | 1420 | 50 MB | 45.1 Mbps |
+| Tr-Direct | xray | 1450 | 50 MB | 48.9 Mbps |
+| Tr-Tunnel 2 | xray | 1400 | 10 MB | 31.4 Mbps |
+| Tr-CF2 | sing-box | 1400 | 50 MB | timeout (code 0) |
+| De-1 | xray | 1450 | 99 MB | 69.2 Mbps (exit DE) |
+
+No MTU cliff in 1380–1450: the spread is within run-to-run variance, and the
+ceiling is the 800 MHz CPU (the same Tr-Direct node read 124.3 Mbps at
+99 MB on the CHR). The Tr-CF2 timeout is node/path-specific — Direct,
+Tunnel 2 and De-1 all worked in the same session.
+
+## hAP ax S (EN7562CT, arm32v5) — experimental test image
+
+Borrowed hAP ax S (E62iUGS-2axD5axT, EN7562CT, 2 CPU, 512 MiB, RouterOS
+7.24.8 long-term) behind a SIM-card modem — the uplink is mobile data, so
+absolute numbers here are **not** comparable with the fiber numbers above.
+Test image: `ghcr.io/zebka/v2raymik-armtest:armv5-86c96a8…` (port/armv5
+branch, `MikScope manual`, USB disk `usb1`, TUN_MTU 1400). The container
+package was not installed; it was fetched for 7.24.8 (arm package) and
+installed with a reboot. Device-mode already allowed containers.
+
+What was measured:
+
+- Import + GHCR pull: completes; container starts; panel answers on
+  `:8081` (via the WireGuard address). RouterOS healthcheck `good`.
+- Subscription: 10 provider entries parsed (same sub as the CHR/L009 runs).
+- Before the dnsutils fix in the armv5 image, every hostname node failed
+  with `resolve failed` on both engines while the IP-literal subscription
+  fetch (curl) worked — BusyBox on Alpine carried `nslookup`, Debian splits
+  it out, and the armv5 Dockerfile missed it. Fixed in `fafe755`.
+- After the fix, panel `state` first poll re-parsed the subscription; with
+  the list cache (`53de84c`/`027c9d2`) a full state poll dropped from
+  ~82 s to ~2.2 s on this CPU.
+- Node tests (panel, 10 MB):
+  - Tr-Direct (Xray): code 204, exit TR — 10.1 Mbps, then 12.9 Mbps at
+    50 MB, 11.4 Mbps in the final cached-image run.
+  - USA / NL (sing-box): `reality verification failed`.
+  - Tr-CF2 (sing-box): `timed out after 8s`.
+- CPU: 0–1% load at idle (no active node), **50–60% observed under load**
+  during panel/node tests; 274–296 MiB free of 512 MiB — the CPU is not the
+  bottleneck here; the SIM uplink and node paths are.
+
+So on real EN7562CT hardware the experimental armv5 image installs, serves
+the panel, resolves hostnames (after `fafe755`), caches the list, and
+tunnels through the Xray engine. The sing-box failures above are recorded
+as measured; whether they are node/path-specific or sing-box-on-armv5
+specific needs a sing-box node known-good on another device over the same
+SIM uplink before it can be called one way or the other. Do not quote the
+Mbps figures as device capability.
+
+## Not measured yet
+
+- Upload and multi-stream throughput on CHR; iperf3 in either direction
+  on the current build.
+- Xray engine on the hAP ax3 (CHR, L009 and hAP ax S runs above are the Xray hardware runs).
+- Boot time to first tunnelled packet, and ICMP latency to fixed targets.
 
 ## How to reproduce
 
@@ -127,5 +188,5 @@ iperf3 -c <server> -P 4 -t 20
 iperf3 -c <server> -P 1 -t 20 -R
 ```
 
-Note the RouterOS version and the image tag with every run; a RouterOS change can
-move these numbers more than the image can.
+Note the RouterOS version and the image tag with every run; a RouterOS
+change can move these numbers more than the image can.

@@ -83,8 +83,16 @@ assert_eq "$(printf '%s' "$out" | jq -r '.security')" "auto" "vmess security"
 assert_eq "$(printf '%s' "$out" | jq -r '.transport.type')" "ws" "vmess network"
 assert_eq "$(printf '%s' "$out" | jq -r '.tls.server_name')" "x.test" "vmess sni"
 
+# --- anytls ------------------------------------------------------------------
+out=$(link_to_outbound 'anytls://secret@203.0.113.9:8443?sni=a.test&insecure=1#AT')
+assert_eq "$(printf '%s' "$out" | jq -r '.type')" "anytls" "anytls type"
+assert_eq "$(printf '%s' "$out" | jq -r '.password')" "secret" "anytls password"
+assert_eq "$(printf '%s' "$out" | jq -r '.tls.server_name')" "a.test" "anytls sni"
+assert_eq "$(printf '%s' "$out" | jq -r '.tls.insecure')" "true" "anytls insecure"
+
 # --- every outbound must satisfy sing-box itself -----------------------------
-for link in "$v" "$t" "$s" "$h" 'tuic://11111111-1111-4111-8111-111111111111:pw@203.0.113.9:8443?sni=a.test' "$vm"; do
+for link in "$v" "$t" "$s" "$h" 'tuic://11111111-1111-4111-8111-111111111111:pw@203.0.113.9:8443?sni=a.test' "$vm" \
+            'anytls://secret@203.0.113.9:8443?sni=a.test'; do
   link_to_outbound "$link" > /tmp/one.json
   jq -c '{log:{level:"warn"},inbounds:[{type:"mixed",tag:"in",listen:"127.0.0.1",listen_port:10999}],
           outbounds:[(. + {tag:"proxy"})],route:{final:"proxy"}}' \

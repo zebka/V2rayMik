@@ -12,12 +12,22 @@ _curl_args=""
 if ! admin_tunnel_ok; then
   _curl_args=$(admin_fetch_args)
 fi
-latest=$(curl $_curl_args -sS --max-time 15 -A "v2raymik-panel" \
-  "https://api.github.com/repos/zebka/V2rayMik/releases/latest" 2>/dev/null \
-  | jq -r '.tag_name // empty' 2>/dev/null | sed 's/^v//')
+raw=$(curl $_curl_args -sS --max-time 15 -A "v2raymik-panel" \
+  "https://api.github.com/repos/zebka/V2rayMik/releases/latest" 2>/dev/null)
+latest=$(printf '%s' "$raw" | jq -r '.tag_name // empty' 2>/dev/null | sed 's/^v//')
+
+# Some releases change the RouterOS side (router/v2raymik.rsc), not only the
+# image. The release notes carry the marker phrase for those, and the panel
+# must say so: a repull alone silently keeps the old router settings (the
+# stop-on-unhealthy fix in 1.3.32 is exactly such a case).
+rsc_reimport=false
+if printf '%s' "$raw" | jq -r '.body // empty' 2>/dev/null \
+     | grep -qiE 're-?import required'; then
+  rsc_reimport=true
+fi
 
 if [ -z "$latest" ]; then
-  ok_json "{\"ok\":true,\"current\":\"$(json_escape "$current")\",\"latest\":null,\"update\":null,\"error\":\"could not reach GitHub\"}"
+  ok_json "{\"ok\":true,\"current\":\"$(json_escape "$current")\",\"latest\":null,\"update\":null,\"rsc_reimport\":false,\"error\":\"could not reach GitHub\"}"
 fi
 
 if [ "$latest" = "$current" ]; then
@@ -28,4 +38,4 @@ else
   if [ "$newest" = "$latest" ] && [ "$latest" != "$current" ]; then update=true; else update=false; fi
 fi
 
-ok_json "{\"ok\":true,\"current\":\"$(json_escape "$current")\",\"latest\":\"$(json_escape "$latest")\",\"update\":$update,\"error\":null}"
+ok_json "{\"ok\":true,\"current\":\"$(json_escape "$current")\",\"latest\":\"$(json_escape "$latest")\",\"update\":$update,\"rsc_reimport\":$rsc_reimport,\"error\":null}"

@@ -2,17 +2,33 @@
 . /app/web/cgi-bin/_common
 
 gen=$(gen_of "$SUB_FILE")
-count=$(subs_count "$SUB_FILE")
+# The panel polls ?light=1 every 30s for the dead-node alert. That request
+# must stay cheap: no subscription decode/count, just the health fields.
+light=false
+case "${QUERY_STRING:-}" in *light=1*) light=true ;; esac
+count=-1
+[ "$light" = "true" ] || count=$(subs_count "$SUB_FILE")
 testing=false
 lock_held && testing=true
 
 label=""
 index=-1
 engine=""
+endpoint_ip=""
+endpoint_port=""
 if [ -f "$STATE_FILE" ]; then
   label=$(jq -r '.label // ""' "$STATE_FILE" 2>/dev/null)
   index=$(jq -r '.index // -1' "$STATE_FILE" 2>/dev/null)
   engine=$(jq -r '.engine // "sing-box"' "$STATE_FILE" 2>/dev/null)
+  # The pinned endpoint chosen at connect time — the address the tunnel
+  # actually dials. A hostname outbound shows it only after a panel Connect,
+  # which is exactly when the operator is looking at Health.
+  endpoint_ip=$(jq -r '.endpoint_ip // ""' "$STATE_FILE" 2>/dev/null)
+  endpoint_port=$(jq -r '.outbound.server_port // .outbound.settings.vnext[0].port // .outbound.settings.servers[0].port // ""' "$STATE_FILE" 2>/dev/null)
+  if [ -z "$endpoint_ip" ]; then
+    srv=$(jq -r '.outbound.server // ""' "$STATE_FILE" 2>/dev/null)
+    is_ipv4 "$srv" && endpoint_ip=$srv
+  fi
 fi
 
 tun=false
@@ -33,6 +49,18 @@ if [ -f "${SINGBOX_CONFIG:-/etc/sing-box/config.json}" ] \
   dns_via_tunnel=true
 fi
 
+# Live traffic truth: one real request through the tunnel. Tun-exists is not
+# the same claim — a dead node keeps tun0 and .up=true (2026-12-08). Bounded
+# at 3s so opening the panel during an outage stays responsive.
+probe_ok=null
+probe_ms=""
+if [ "$tun" = "true" ]; then
+  _pr=$(ADMIN_PROBE_TIMEOUT=3 tunnel_probe 2>/dev/null || true)
+  _code=${_pr%% *}
+  probe_ms=${_pr##* }
+  [ "$_code" = "204" ] && probe_ok=true || probe_ok=false
+fi
+
 # The versions are written at build time: the repository's VERSION file (also
 # the release tag) and the sing-box and Xray releases baked into the image.
 version=$(cat /app/VERSION 2>/dev/null || echo "dev")
@@ -43,4 +71,4 @@ list='{"entries":[]}'
 # Cached: a full poll re-parsing the subscription pegged jq on slow CPUs.
 [ "$light" = "true" ] || list=$(subs_list_cached "$SUB_FILE")
 
-ok_json "{\"ok\":true,\"gen\":\"$(json_escape "$gen")\",\"count\":$count,\"label\":\"$(json_escape "$label")\",\"index\":$index,\"engine\":\"$(json_escape "$engine")\",\"run_engine\":\"$(json_escape "$run_engine")\",\"testing\":$testing,\"tun\":$tun,\"problem\":\"$(json_escape "$problem")\",\"container\":\"$(json_escape "${CONTAINER_NAME:-v2raymik}")\",\"dns_via_tunnel\":$dns_via_tunnel,\"version\":\"$(json_escape "$version")\",\"singbox\":\"$(json_escape "$singbox")\",\"xray\":\"$(json_escape "$xray")\",\"list\":$list}"
+ok_json "{\"ok\":true,\"gen\":\"$(json_escape "$gen")\",\"count\":$count,\"label\":\"$(json_escape "$label")\",\"index\":$index,\"engine\":\"$(json_escape "$engine")\",\"run_engine\":\"$(json_escape "$run_engine")\",\"testing\":$testing,\"tun\":$tun,\"problem\":\"$(json_escape "$problem")\",\"endpoint_ip\":\"$(json_escape "$endpoint_ip")\",\"endpoint_port\":\"$(json_escape "$endpoint_port")\",\"probe_ok\":$probe_ok,\"probe_ms\":\"$(json_escape "$probe_ms")\",\"container\":\"$(json_escape "${CONTAINER_NAME:-v2raymik}")\",\"dns_via_tunnel\":$dns_via_tunnel,\"version\":\"$(json_escape "$version")\",\"singbox\":\"$(json_escape "$singbox")\",\"xray\":\"$(json_escape "$xray")\",\"list\":$list}"

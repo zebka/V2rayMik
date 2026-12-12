@@ -53,6 +53,16 @@ What keeps that bounded to your LAN:
   refused), a two-megabyte cap, a plain browser User-Agent (a `v2ray`-flavoured
   one is silently dropped by some provider edges), and a host that looks
   private/loopback/link-local is refused.
+- **POSTs need a custom header.** Every CGI POST requires
+  `X-Requested-With: XMLHttpRequest`, which a cross-origin form cannot set
+  without a CORS preflight the panel never answers. That stops a malicious
+  website visited from the LAN from silently switching your node; it is not a
+  password and does not stop anyone who can reach the panel deliberately.
+- **Optional panel password.** `MikAdminToken` on the router (empty by
+  default) makes every CGI, `state` included, require an `X-Admin-Token`
+  header. The panel asks once per browser and remembers it in localStorage.
+  Set it only if your LAN has guests you do not trust with node switching;
+  it changes nothing for the documented no-password default.
 - **One test at a time**, guarded by a lock directory with a 2-minute stale
   timeout, so a dead tab cannot pin the CPU.
 - **Failed switch → rollback.** State is written tentatively; if the new node
@@ -61,13 +71,14 @@ What keeps that bounded to your LAN:
 - **The `gen` hash** of the current config list is required for Test and
   Connect, so a stale tab cannot act on a shifted index.
 
-What it does *not* protect against: anyone on your LAN, and the container
-image itself. If a LAN user switching your exit node is not acceptable, block
-`tcp/8081` in the forward chain — the panel disappears entirely and the
-container keeps working.
+What it does *not* protect against: anyone on your LAN (unless you set
+`MikAdminToken`), and the container image itself. If a LAN user switching your
+exit node is not acceptable, block `tcp/8081` in the forward chain — the panel
+disappears entirely and the container keeps working.
 
-Do not expose the port beyond the LAN. There is no TLS and no credential in
-front of it.
+Do not expose the port beyond the LAN. There is no TLS in front of it, and by
+default no credential either; `MikAdminToken` adds one, but the token still
+travels in plain HTTP on your LAN.
 
 ## The container's egress
 

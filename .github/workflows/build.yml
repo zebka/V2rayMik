@@ -138,8 +138,15 @@ jobs:
 
       # Keep the Docker Hub page in step with the repository: the long
       # description lives in docs/dockerhub.md and is published from here.
+      #
+      # Cosmetic only, so it must not fail the job: Docker Hub answers Forbidden
+      # when the token may push images but not edit the repository page, and a
+      # red step here skipped the `release` job even though the images had
+      # already been pushed (v1.3.32). The images are the release; a stale
+      # description is not worth losing the GitHub release over.
       - name: Docker Hub overview
         if: env.DH_USER != ''
+        continue-on-error: true
         uses: peter-evans/dockerhub-description@432a30c9e07499fd01da9f8a49f0faf9e0ca5b77 # v4
         with:
           username: ${{ env.DH_USER }}
@@ -158,16 +165,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - id: ver
         run: echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      # The release body carries this version's CHANGELOG section, not only the
+      # generic note: the panel reads the "re-import required" marker there to
+      # tell the operator when an update needs the RouterOS script as well as
+      # the image (see cgi-bin/update).
+      - id: notes
+        run: |
+          v="$(cat VERSION)"
+          awk -v ver="$v" '
+            index($0, "## " ver " ") == 1 { on=1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > /tmp/changelog-section.md
+          {
+            echo "Matches source tag \`v$v\` (the \`VERSION\` file in the repository)."
+            echo
+            echo "Images: \`azebka/v2raymik:$v\` and \`:latest\` (Docker Hub),"
+            echo "\`ghcr.io/zebka/v2raymik:$v\` (GHCR)."
+            echo
+            cat /tmp/changelog-section.md
+          } > /tmp/release-body.md
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
-          body: |
-            Matches source tag `v${{ steps.ver.outputs.value }}` (the `VERSION` file
-            in the repository).
-
-            Images: `azebka/v2raymik:${{ steps.ver.outputs.value }}`
-            and `:latest` (Docker Hub),
-            `ghcr.io/zebka/v2raymik:${{ steps.ver.outputs.value }}` (GHCR).
-
-            Details for this release are in
-            [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
+          body_path: /tmp/release-body.md

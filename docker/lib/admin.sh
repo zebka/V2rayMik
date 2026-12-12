@@ -55,28 +55,35 @@ read_body() {
 }
 
 url_decode() {
-  # %XX decoding happens in awk, not with `printf %b`: BusyBox ash understands
-  # \xHH in %b and dash (the Debian armv5 base) does not, so a %b decoder works
-  # on Alpine and silently leaves `\x2F` in paths and labels everywhere else.
-  # A literal backslash stays a backslash, `+` becomes a space, a malformed %
-  # is left alone.
+  # Portable %XX decoding in awk: BusyBox ash expands \xHH in printf %b, but
+  # dash (Debian armv5) does not, and mawk's sprintf("%c")/hex-table handling
+  # differs from gawk/BusyBox awk. Decode byte-by-byte with explicit hex
+  # digit values instead, so the result is identical on Alpine and Debian.
+  # %00 stays literal (never emit a NUL byte into a shell variable).
   printf '%s' "$1" | awk '
-    BEGIN { for (i = 0; i < 256; i++) hex[sprintf("%02x", i)] = i }
+    BEGIN {
+      hd = "0123456789abcdef"
+      for (i = 1; i <= 16; i++) hv[substr(hd, i, 1)] = i - 1
+    }
     {
       if (NR > 1) printf "\n"
       out = ""
-      n = length($0)
-      for (i = 1; i <= n; i++) {
+      len = length($0)
+      for (i = 1; i <= len; i++) {
         c = substr($0, i, 1)
-        if (c == "%" && i + 2 <= n) {
-          h = tolower(substr($0, i + 1, 2))
-          # %00 would pass NUL to sprintf("%c", 0); some awk builds truncate
-          # the C string there, dropping the rest of a path or password. Keep
-          # the escape literal instead of ever producing a NUL byte.
-          if (h == "00") { out = out "%00"; i += 2; continue }
-          if (h in hex) { out = out sprintf("%c", hex[h]); i += 2; continue }
+        if (c == "%" && i + 2 <= len) {
+          h1 = tolower(substr($0, i + 1, 1))
+          h2 = tolower(substr($0, i + 2, 1))
+          if (h1 in hv && h2 in hv) {
+            v = hv[h1] * 16 + hv[h2]
+            if (v == 0) out = out "%00"
+            else out = out substr("\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037\040\041\042\043\044\045\046\047\050\051\052\053\054\055\056\057\060\061\062\063\064\065\066\067\070\071\072\073\074\075\076\077\100\101\102\103\104\105\106\107\110\111\112\113\114\115\116\117\120\121\122\123\124\125\126\127\130\131\132\133\134\135\136\137\140\141\142\143\144\145\146\147\150\151\152\153\154\155\156\157\160\161\162\163\164\165\166\167\170\171\172\173\174\175\176\177\200\201\202\203\204\205\206\207\210\211\212\213\214\215\216\217\220\221\222\223\224\225\226\227\230\231\232\233\234\235\236\237\240\241\242\243\244\245\246\247\250\251\252\253\254\255\256\257\260\261\262\263\264\265\266\267\270\271\272\273\274\275\276\277\300\301\302\303\304\305\306\307\310\311\312\313\314\315\316\317\320\321\322\323\324\325\326\327\330\331\332\333\334\335\336\337\340\341\342\343\344\345\346\347\350\351\352\353\354\355\356\357\360\361\362\363\364\365\366\367\370\371\372\373\374\375\376\377", v, 1)
+            i += 2
+            continue
+          }
         }
-        if (c == "+") { out = out " " } else { out = out c }
+        if (c == "+") out = out " "
+        else out = out c
       }
       printf "%s", out
     }'

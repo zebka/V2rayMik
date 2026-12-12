@@ -18,6 +18,20 @@ missing, so an existing install is left running. Re-importing also rebuilds the
 mode-sensitive rules (see "Choose a scope"), so a scope change takes effect
 without reinstalling the container.
 
+**Containers must be enabled in device-mode first.** On a fresh device the
+container feature is off (`/system device-mode print` shows
+`container: no`, even in advanced mode) and the import then fails at
+`/container/add` with "not allowed by device-mode". Enable it and confirm
+with physical access — a button press on hardware, or stop/start the VM on
+CHR (a guest reboot cancels the request):
+
+```rsc
+/system device-mode update container=yes
+```
+
+Then run the import below. This was measured on a fresh CHR 7.25.2; the
+[benchmarks](benchmarks.md) CHR section records the details.
+
 ## Choose a scope
 
 `:global MikScope` decides what this install is allowed to route. The import
@@ -230,3 +244,22 @@ See `docs/install-side-load.md` for building and uploading a tarball.
 
 Re-importing is idempotent; existing objects are kept, missing ones are
 created. The container keeps running with the same node selected.
+
+Two cases need more than the import alone:
+
+- **Image-only commands in the panel are not the whole update when the
+  RouterOS script changed.** Releases whose CHANGELOG section says
+  "re-import required" changed `router/v2raymik.rsc` behavior (for example
+  the 1.3.32 healthcheck change). The panel's update check flags those and
+  shows the import line next to the repull commands. Maintainers: put that
+  exact phrase in the version's CHANGELOG section and it reaches the panel
+  through the GitHub release body.
+- **Panel password (`MikAdminToken`).** Set `:global MikAdminToken "..."`
+  before importing to require a token in the panel (empty means no password,
+  the default). To change or remove it later: set the global to the new value
+  (or `""`), re-import `v2raymik.rsc` so the import syncs it into the
+  container's `ADMIN_TOKEN` environment variable, then restart the container
+  once (`/container restart v2raymik`). Do not edit the container's
+  environment list by hand instead: the next import overwrites it from
+  `MikAdminToken`, and an empty global removes it, returning to no-password
+  mode. Browsers that saved the old token get a 401 and are asked again.

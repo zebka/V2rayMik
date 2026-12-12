@@ -25,3 +25,19 @@ done
 
 assert_eq "$(endpoint_of '{"type":"vless","server":"1.2.3.4","server_port":443,"uuid":"u"}')" \
   "1.2.3.4:443" "endpoint_of available through _common"
+
+# The panel password is opt-in: unset means open (the documented default), set
+# means the X-Admin-Token header must match. Subshells, because _common itself
+# enforces the guard when it is sourced.
+app=${APP_DIR:-/app}
+out=$(DATA_DIR=/tmp/common ADMIN_TOKEN= HTTP_X_ADMIN_TOKEN= sh -c ". $app/lib/admin.sh; admin_auth_ok && echo yes || echo no")
+assert_eq "$out" "yes" "no token configured means no password"
+out=$(DATA_DIR=/tmp/common ADMIN_TOKEN=s3cret HTTP_X_ADMIN_TOKEN=wrong sh -c ". $app/lib/admin.sh; admin_auth_ok && echo yes || echo no")
+assert_eq "$out" "no" "wrong token is refused"
+out=$(DATA_DIR=/tmp/common ADMIN_TOKEN=s3cret HTTP_X_ADMIN_TOKEN=s3cret sh -c ". $app/lib/admin.sh; admin_auth_ok && echo yes || echo no")
+assert_eq "$out" "yes" "correct token passes"
+mkdir -p /tmp/common
+printf 'file-token\n' > /tmp/common/admin-token
+out=$(DATA_DIR=/tmp/common ADMIN_TOKEN= HTTP_X_ADMIN_TOKEN=file-token sh -c ". $app/lib/admin.sh; admin_auth_ok && echo yes || echo no")
+assert_eq "$out" "yes" "token file is honored when no env token is set"
+rm -f /tmp/common/admin-token

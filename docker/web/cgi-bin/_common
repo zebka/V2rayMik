@@ -32,3 +32,13 @@ fail_json() {
   printf '{"ok":false,"error":"%s"}' "$(json_escape "$2")"
   exit 0
 }
+
+# CSRF seatbelt for every POST: the panel's fetch sends X-Requested-With, which
+# a cross-origin form cannot set (it would need a CORS preflight the panel never
+# answers). curl/API callers must send the same header; see docs/panel.md.
+# The token guard is opt-in: no ADMIN_TOKEN means no password, as documented.
+if [ "${REQUEST_METHOD:-GET}" = "POST" ] \
+   && [ "${HTTP_X_REQUESTED_WITH:-}" != "XMLHttpRequest" ]; then
+  fail_json "403 Forbidden" "missing X-Requested-With header"
+fi
+admin_auth_ok || fail_json "401 Unauthorized" "admin token required"

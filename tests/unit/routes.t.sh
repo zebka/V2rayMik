@@ -97,6 +97,23 @@ chmod +x /tmp/fakeprobe/curl
 out=$(PATH=/tmp/fakeprobe:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_tunnel_ok && echo yes || echo no')
 assert_eq "$out" "no" "dead tunnel probe"
 
+# tunnel_probe reports code and milliseconds for the panel Health section:
+# tun0 existing is not the claim, a 204 through it is.
+cat > /tmp/fakeprobe/curl <<'EOF'
+#!/bin/sh
+printf '204 0.123'
+EOF
+chmod +x /tmp/fakeprobe/curl
+out=$(PATH=/tmp/fakeprobe:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; tunnel_probe')
+assert_eq "$out" "204 123" "probe reports code and ms"
+cat > /tmp/fakeprobe/curl <<'EOF'
+#!/bin/sh
+printf '000 8.001'
+EOF
+chmod +x /tmp/fakeprobe/curl
+out=$(PATH=/tmp/fakeprobe:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; tunnel_probe')
+assert_eq "$out" "000 8001" "failed probe still reports its timing"
+
 # The panel fetch must key off that probe, not status.json .up: .up is true as
 # soon as tun0 and the routes exist, which a dead node also satisfies. The
 # 2026-12-08 incident was exactly this line deciding "tunnel is up".

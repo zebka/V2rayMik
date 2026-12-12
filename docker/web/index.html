@@ -10,9 +10,12 @@
   :root { color-scheme: light dark; --line:#8a8a8a33; --accent:#3b82f6; --bad:#dc2626; --good:#16a34a; }
   * { box-sizing: border-box; }
   body { margin:0; padding:1rem; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; max-width:46rem; margin-inline:auto; }
+  a.title-link { color:#3483fb; text-decoration:none; }
+  a.title-link:hover, a#versionLink:hover { text-decoration:underline; }
   h1 { font-size:1.1rem; margin:0; font-weight:700; }
   h2 { font-size:.85rem; margin:0; font-weight:600; text-transform:uppercase; letter-spacing:.05em; opacity:.7; }
   .muted { opacity:.6; font-size:.82rem; }
+  .dead-banner { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; border:1px solid var(--bad); border-radius:8px; padding:.5rem .7rem; margin:.6rem 0; color:var(--bad); font-weight:600; }
   .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
   .head { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; flex-wrap:wrap; margin:.9rem 0 .4rem; }
   .facts { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.88rem; }
@@ -55,7 +58,13 @@
 </head>
 <body>
 <div class="head">
-  <h1>V2rayMik</h1>
+  <h1><a class="title-link" href="https://github.com/zebka/V2rayMik" target="_blank" rel="noopener">V2rayMik</a></h1>
+</div>
+
+<div id="deadBanner" class="dead-banner" hidden>
+  <span>⚠ The active node looks dead — traffic is not passing. Test another config below and press Connect.</span>
+  <button id="notifyBtn" type="button" hidden>Notify me</button>
+  <button id="deadDismiss" type="button">Dismiss</button>
 </div>
 
 <div class="facts" id="app">
@@ -72,12 +81,13 @@
     <button id="checkUpdate" type="button">Check for update</button>
   </div>
   <div class="versions">
-    <span>Container <b id="versionState">—</b></span>
+    <span>Container <a id="versionLink" href="https://github.com/zebka/V2rayMik" target="_blank" rel="noopener"><b id="versionState">—</b></a></span>
     <span>sing-box <b id="singboxState">—</b></span>
     <span>Xray <b id="xrayState">—</b></span>
   </div>
   <p class="muted update-note" id="updateMsg">Compares with the newest release on GitHub. Changes nothing.</p>
   <div id="repullWrap" hidden>
+    <p class="muted update-note" id="rscMsg" hidden></p>
     <pre class="cmd" id="repullBox" hidden></pre>
     <p class="row" style="margin:.4rem 0 0"><button id="copyRepull" type="button">Copy</button></p>
   </div>
@@ -87,7 +97,13 @@
   <div class="head" style="margin:0 0 .3rem"><h2>Health</h2></div>
   <div class="facts">
     <span>Last problem <b id="problemState">—</b></span>
+    <span>Endpoint <b id="endpointState">—</b></span>
+    <span>Probe <b id="probeState">—</b></span>
     <span>DNS <b id="dnsState">—</b></span>
+  </div>
+  <div class="row" id="tokenRow" hidden style="margin-top:.4rem">
+    <input type="password" id="tokenInput" placeholder="Admin token (only if the operator set one)" autocomplete="current-password" style="flex:1">
+    <button id="tokenSave" type="button">Save token</button>
   </div>
 </div>
 
@@ -108,6 +124,12 @@
     <h2>Configs</h2>
   </div>
   <p class="muted" id="testMsg" style="margin:0 0 .2rem;min-height:1.2em"></p>
+  <div class="row" style="margin:.2rem 0 .2rem">
+    <input id="filterText" type="text" placeholder="Search name or host…" style="flex:1;min-width:8rem">
+    <select id="filterProto" aria-label="Filter by protocol"><option value="">All protocols</option></select>
+    <select id="filterCountry" aria-label="Filter by exit country"><option value="">All countries</option></select>
+  </div>
+  <p class="muted" id="filterCount" style="margin:0 0 .2rem"></p>
   <label class="size-pick">Speed test size
     <select id="testSize">
       <option value="10">10 MB</option>

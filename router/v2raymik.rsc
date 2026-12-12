@@ -44,6 +44,7 @@
 :global MikRegistryUrl
 :global MikAdminPort
 :global MikAdminLanPort
+:global MikAdminToken
 :global MikAllowContainerToLan
 :global MikBridge
 :global MikRegistryFallback
@@ -103,11 +104,11 @@
 # The image is pinned to the version of this file: a router must never run a
 # container the repository does not describe. The tag is bumped with every
 # release, and CI checks that it matches VERSION.
-:if ([:typeof $MikImage] = "nothing") do={ :global MikImage "ghcr.io/zebka/v2raymik:1.3.32" }
+:if ([:typeof $MikImage] = "nothing") do={ :global MikImage "ghcr.io/zebka/v2raymik:1.3.34" }
 # The fallback names the Docker Hub repository on purpose. A Docker Hub mirror
 # serves the Docker Hub namespace and has never heard of ghcr.io/zebka/...,
 # so swapping only the registry would silently pull nothing.
-:if ([:typeof $MikImageFallback] = "nothing") do={ :global MikImageFallback "azebka/v2raymik:1.3.32" }
+:if ([:typeof $MikImageFallback] = "nothing") do={ :global MikImageFallback "azebka/v2raymik:1.3.34" }
 :if ([:typeof $MikImageFile] = "nothing") do={ :global MikImageFile "" }
 :if ([:typeof $MikCheckCertificate] = "nothing") do={ :global MikCheckCertificate "yes" }
 # Registry used for the pull. If you set MikRegistryUrl yourself, that registry
@@ -125,6 +126,16 @@
 # from the LAN; it does not cover UDP inside the tunnel, so the clamp cannot
 # fix this. Set MikTunMtu to 1500 only if the path really has the room.
 :if ([:typeof $MikTunMtu] = "nothing") do={ :global MikTunMtu "1400" }
+:if ([:typeof $MikAdminPort] = "nothing") do={ :global MikAdminPort "8080" }
+:if ([:typeof $MikAdminLanPort] = "nothing") do={ :global MikAdminLanPort "8081" }
+# Optional panel password. Empty (the default) means no password: anyone on
+# the LAN can use the panel, which is the documented trade-off. Set a token
+# only if your LAN has guests you do not trust with node switching; the panel
+# then asks for it once per browser. To change or remove it: set the global,
+# re-import (which syncs it into the container's ADMIN_TOKEN env), then
+# restart the container once. Editing the env list by hand does not survive
+# the next import, which overwrites it from this global (empty removes it).
+:if ([:typeof $MikAdminToken] = "nothing") do={ :global MikAdminToken "" }
 # The container's memory ceiling, in bytes. 256 MiB is the ceiling the 1.3.x
 # builds use and what docs/benchmarks.md measured (~113 MiB RSS under load), so
 # it stays the default. On a 256 MB device it is the whole router's RAM: lower
@@ -135,8 +146,6 @@
 # needs a ceiling lower than memory-high; at the 256 MiB default the image's
 # own 80MiB default is used. Set this explicitly (e.g. "48MiB") to override.
 :if ([:typeof $MikGoMemLimit] = "nothing") do={ :global MikGoMemLimit "" }
-:if ([:typeof $MikAdminPort] = "nothing") do={ :global MikAdminPort "8080" }
-:if ([:typeof $MikAdminLanPort] = "nothing") do={ :global MikAdminLanPort "8081" }
 :if ([:typeof $MikAllowContainerToLan] = "nothing") do={ :global MikAllowContainerToLan false }
 :if ([:typeof $MikBridge] = "nothing") do={ :global MikBridge "containers" }
 :if ([:typeof $MikMode] = "nothing") do={ :global MikMode "install" }
@@ -326,7 +335,20 @@
     }
   }
   :if ([:len [/interface veth find where name=$MikVeth]] > 0) do={
-    /interface veth remove [find where name=$MikVeth]
+    # Removing the container does not always release the veth immediately:
+    # measured on CHR 7.25.2, the remove kept answering "in use by container"
+    # (even disabled, with no container left) until a reboot. Retry a while,
+    # then warn and continue — aborting here would skip the DNS restore and
+    # the MikMode reset below, which matter more than a leftover veth.
+    :local vethRemoved false
+    :for i from=1 to=20 do={
+      :if ($vethRemoved = false) do={
+        :do { /interface veth remove [find where name=$MikVeth]; :set vethRemoved true } on-error={ :delay 1s }
+      }
+    }
+    :if ($vethRemoved = false) do={
+      :log warning ("v2raymik: could not remove veth " . $MikVeth . " (still in use by a container?); reboot the router and remove it by hand if it stays")
+    }
   }
 
   # now that the veth is gone, the fib tables have no routes left either
@@ -417,6 +439,15 @@
 }
 :if ([:len [/container mounts find where list="MOUNT_MIK_DATA"]] = 0) do={
   /container mounts add list=MOUNT_MIK_DATA src=$dataDir dst=/data
+} else={
+  # A mount name can change between imports (disk re-enumerated after a
+  # reboot, or MikDisk corrected after a failed first import). The stale src
+  # then points at a path that no longer resolves and the container fails to
+  # prepare its root dir, so repoint the mount at the current data dir.
+  :local mountSrc [/container mounts get [find where list="MOUNT_MIK_DATA" and dst="/data"] src]
+  :if ($mountSrc != $dataDir) do={
+    :do { /container mounts set [find where list="MOUNT_MIK_DATA" and dst="/data"] src=$dataDir } on-error={}
+  }
 }
 
 # --- veth -------------------------------------------------------------------
@@ -465,11 +496,25 @@
   :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] = 0) do={
     /container envs add list=$MikContainerName key=GOMEMLIMIT value=$goMemLimit
   } else={
-    /container envs set [find where list=$MikContainerName and key="GOMEMLIMIT"] value=$goMemLimit
+    :do { /container envs set [find where list=$MikContainerName and key="GOMEMLIMIT"] value=$goMemLimit } on-error={}
   }
 } else={
   :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] > 0) do={
     /container envs remove [find where list=$MikContainerName and key="GOMEMLIMIT"]
+  }
+}
+
+# Optional panel password (MikAdminToken above). Empty removes the env again,
+# so clearing the global returns the panel to the documented no-password mode.
+:if ([:len $MikAdminToken] > 0) do={
+  :if ([:len [/container envs find where list=$MikContainerName and key="ADMIN_TOKEN"]] = 0) do={
+    /container envs add list=$MikContainerName key=ADMIN_TOKEN value=$MikAdminToken
+  } else={
+    :do { /container envs set [find where list=$MikContainerName and key="ADMIN_TOKEN"] value=$MikAdminToken } on-error={}
+  }
+} else={
+  :if ([:len [/container envs find where list=$MikContainerName and key="ADMIN_TOKEN"]] > 0) do={
+    /container envs remove [find where list=$MikContainerName and key="ADMIN_TOKEN"]
   }
 }
 

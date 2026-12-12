@@ -1,4 +1,52 @@
 # Changelog
+## Unreleased
+
+### Fixed
+
+- Re-imports now repoint the `/data` mount when its `src` no longer matches
+  the current disk (mount renamed after a reboot, or `MikDisk` corrected
+  after a failed first import). Previously the stale path made the container
+  fail to prepare its root dir. Measured on a CHR 7.25.2 test install; see
+  the CHR section in `docs/benchmarks.md`.
+- Uninstall no longer aborts when the veth remove sticks: on CHR 7.25.2 the
+  removal kept answering "in use by container" after the container was gone
+  (until a reboot), which skipped the DNS restore. The uninstall retries,
+  then warns and continues.
+
+## 1.3.34 - 2026-12-09
+
+### Added
+
+- The panel title links to the project page (in `#3483fb`) and the container
+  version links to that release's CHANGELOG page on GitHub.
+
+## 1.3.33 - 2026-12-09
+
+### Added
+
+- Optional panel password. Set `MikAdminToken` on the router (empty by
+  default, so existing installs do not change) and the panel asks for the
+  token once per browser; every CGI then requires the `X-Admin-Token`
+  header. All POSTs also require `X-Requested-With: XMLHttpRequest`, which
+  stops cross-origin form posts from switching nodes. RouterOS re-import
+  required to pick up the `MikAdminToken` knob (image-only update keeps the
+  old no-password behaviour).
+- Panel config list can be searched by name or host and filtered by protocol
+  or exit country.
+- Panel Health shows the pinned endpoint and one live `generate_204` probe
+  through the tunnel (code and latency) instead of only "tun exists".
+- Dead-node alert in the panel: it polls the light state every 30 s and,
+  while the probe fails, shows a red banner, marks the tab title and offers
+  one opt-in browser notification per episode. It never switches nodes
+  automatically.
+- sing-box JSON profiles and Clash subscriptions are accepted: both are
+  translated to share links on load, so Test and Connect work unchanged.
+- AnyTLS share links (`anytls://`) parse to a sing-box outbound.
+- Releases whose CHANGELOG section says "re-import required" are flagged by
+  the panel's update check, which then shows the RouterOS import line next
+  to the repull commands. GitHub release bodies now carry the version's
+  CHANGELOG section so the flag reaches the panel.
+
 ## 1.3.32 - 2026-12-09
 
 ### Fixed
