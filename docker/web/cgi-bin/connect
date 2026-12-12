@@ -35,16 +35,23 @@ else
 fi
 
 # Keep the previous config for rollback.
+# jq on an empty file succeeds with no output, so the fallback alone is not
+# enough: an empty last_good would make the --argjson below fail. Normalize
+# empty/null to the literal null so every previous-state shape writes fine.
 last_good="null"
 if [ -f "$STATE_FILE" ]; then
   last_good=$(jq -c '{outbound:.outbound, label:.label, index:.index, engine:(.engine // "sing-box")}' "$STATE_FILE" 2>/dev/null || echo null)
+  case "$last_good" in ''|null) last_good="null" ;; esac
 fi
 
 mkdir -p "$DATA_DIR"
 tmp="$STATE_FILE.tmp"
-jq -n --argjson ob "$ob" --arg label "$label" --argjson idx "$idx" --arg engine "$engine" \
+# --arg lbl, not --arg label: `label` is a reserved word in jq 1.6 (the
+# Debian armv5 build) and fails to compile there, which made every Connect
+# on armv5 answer "cannot write state". The quoted "label" key is safe.
+jq -n --argjson ob "$ob" --arg lbl "$label" --argjson idx "$idx" --arg engine "$engine" \
       --argjson lg "$last_good" --arg ip "$ipv4" \
-  '{outbound:$ob, label:$label, index:$idx, engine:$engine, endpoint_ip:$ip, updated:(now|todate), last_good:$lg}' \
+  '{outbound:$ob, "label":$lbl, index:$idx, engine:$engine, endpoint_ip:$ip, updated:(now|todate), last_good:$lg}' \
   > "$tmp" || fail_json "500 Internal Server Error" "cannot write state"
 chmod 600 "$tmp"
 mv -f "$tmp" "$STATE_FILE"
