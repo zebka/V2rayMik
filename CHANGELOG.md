@@ -1,4 +1,44 @@
 # Changelog
+## 1.4.1 - 2026-12-12
+
+### Added
+
+- **All four architectures in one release manifest** (`linux/amd64`,
+  `linux/arm64`, `linux/arm/v7`, `linux/arm/v5`): the EN7562CT (`armel`)
+  build from `port/armv5` is merged and ships alongside the Alpine builds
+  under the same `<version>`/`latest` tags on GHCR and Docker Hub.
+  Intermediate per-build tags (`<version>-alpine`, `<version>-armv5`) also
+  exist in each registry; they are assembly inputs for the manifest, not
+  separate releases.
+- **`MikMemoryHigh` / `MikGoMemLimit` knobs.** The container ceiling
+  defaults to 256 MiB; set `MikMemoryHigh "134217728"` on 256 MiB routers
+  (the setup generator's Router RAM selector does this), which also caps
+  the Go heap at `48MiB` automatically. See `docs/install.md`.
+- The generator gained a **Router RAM** selector (1 GB+ default, 512 MiB
+  hint, 256 MiB → ceiling line) and both READMEs now state the USB/microSD
+  requirement explicitly.
+
+### Fixed
+
+- **REALITY nodes route to Xray** (carried from 1.3.35): upstream sing-box
+  strips `X25519MLKEM768` from the REALITY ClientHello
+  (`SagerNet/sing-box#4520`), so every `security=reality` vless/trojan link
+  (and any truthy `support-x25519mlkem768`) now goes to Xray with `spx`
+  preserved as `spiderX`.
+- **Connect no longer answers "cannot write state" on armv5**: the write
+  passes the label as `--arg lbl` (jq 1.6 treats `label` as a reserved
+  word) and an empty/corrupt previous `state.json` normalizes to `null`
+  instead of failing `--argjson`. Covered by `connect-state.t.sh` on
+  amd64 and armv5.
+- Versioned subscription-list cache (`v2:<md5>`) and dash/mawk portability
+  fixes from 1.3.35 are included unchanged.
+
+### Upgrade
+
+- If a REALITY node is already active in `/data/state.json` under `sing-box`,
+  reselect/re-connect it once in the panel after updating so `state.json`
+  switches it to `xray`.
+
 ## 1.3.35 - 2026-12-12
 
 ### Fixed

@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
       # VERSION is the release tag: one number for the repo, the image and the
       # changelog, so a running container can never be a version the repository
       # does not describe.
@@ -74,7 +77,45 @@ jobs:
           docker run --rm -v "$PWD:/w:ro" -w /w \
             --entrypoint sh v2raymik:test /w/tests/lint-rsc.sh router
 
-  publish:
+      # The other architectures the release ships must prove their engines
+      # run before anything publishes: arm/v7 from the Alpine image and
+      # arm/v5 from the Debian armel image.
+      - name: Build arm/v7 test image
+        run: |
+          docker buildx build --platform linux/arm/v7 \
+            --build-arg SING_BOX_VERSION="$SING_BOX_VERSION" \
+            --build-arg XRAY_VERSION="$XRAY_VERSION" \
+            --build-arg VERSION="$(cat VERSION)" \
+            -t v2raymik:test-armv7 docker --load
+
+      - name: Engines and unit tests on arm/v7
+        run: |
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/w:ro" \
+            --entrypoint sh v2raymik:test-armv7 -c 'sing-box version && xray version && /w/tests/run.sh'
+
+      - name: Build arm/v5 test image
+        run: |
+          docker buildx build --platform linux/arm/v5 --file docker/Dockerfile.armv5 \
+            --build-arg SING_BOX_VERSION="$SING_BOX_VERSION" \
+            --build-arg XRAY_VERSION="$XRAY_VERSION" \
+            --build-arg VERSION="$(cat VERSION)" \
+            -t v2raymik:test-armv5 docker --load
+
+      # Debian's slim base is not Alpine: every tool the entrypoint, the panel
+      # and the healthcheck rely on is checked before the unit tests run, so a
+      # missing package fails here instead of on the router.
+      - name: Tools, engines and unit tests on arm/v5
+        run: |
+          docker run --rm --platform linux/arm/v5 -v "$PWD:/w:ro" \
+            --entrypoint sh v2raymik:test-armv5 \
+            -c 'command -v ip jq curl busybox nc wget pidof base64 sort unzip xxd nslookup && busybox httpd --help >/dev/null 2>&1 && sing-box version && xray version && /w/tests/run.sh'
+
+  # Alpine architectures (amd64, arm64, arm/v7) as ONE multi-arch list under
+  # a single intermediate tag. Giving build-push-action several tags with
+  # several platforms would write the whole platform list to every tag, so
+  # each build job gets exactly one intermediate tag and the manifest job
+  # below assembles the release tags from them.
+  publish-alpine:
     needs: test
     # Releases only: main is tested in CI but no image is published from it.
     if: startsWith(github.ref, 'refs/tags/v')
@@ -109,23 +150,20 @@ jobs:
         run: |
           echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
 
-      # Only the source tag builds publish. The version tag equals VERSION and
-      # latest points at the newest release; no moving edge tag exists.
-
       - id: meta
+        name: Intermediate tags (alpine architectures)
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: |
             ${{ env.IMAGE }}
             ${{ env.DH_USER != '' && format('docker.io/{0}/v2raymik', env.DH_USER) || '' }}
           tags: |
-            type=raw,value=${{ steps.ver.outputs.value }}
-            type=raw,value=latest
+            type=raw,value=${{ steps.ver.outputs.value }}-alpine
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: docker
-          platforms: linux/arm64,linux/amd64
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
           build-args: |
             SING_BOX_VERSION=${{ env.SING_BOX_VERSION }}
@@ -155,8 +193,121 @@ jobs:
           short-description: "V2rayMik - MikroTik RouterOS to sing-box/Xray gateway, one container"
           readme-filepath: ./docs/dockerhub.md
 
+  # arm/v5 (EN7562CT / armel) from its own Dockerfile, under its own
+  # intermediate tag, for the same reason as above.
+  publish-armv5:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+      DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker Hub login
+        if: env.DH_USER != ''
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ env.DH_USER }}
+          password: ${{ env.DH_TOKEN }}
+
+      - id: ver
+        name: Read VERSION
+        run: |
+          echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - id: meta
+        name: Intermediate tags (armv5)
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: |
+            ${{ env.IMAGE }}
+            ${{ env.DH_USER != '' && format('docker.io/{0}/v2raymik', env.DH_USER) || '' }}
+          tags: |
+            type=raw,value=${{ steps.ver.outputs.value }}-armv5
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: docker
+          file: docker/Dockerfile.armv5
+          platforms: linux/arm/v5
+          push: true
+          build-args: |
+            SING_BOX_VERSION=${{ env.SING_BOX_VERSION }}
+            XRAY_VERSION=${{ env.XRAY_VERSION }}
+            VERSION=${{ steps.ver.outputs.value }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Assemble the release tags (<version> and latest) from both intermediate
+  # lists, separately per registry so each manifest only references images
+  # that exist in that registry.
+  manifest:
+    needs: [publish-alpine, publish-armv5]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+      DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker Hub login
+        if: env.DH_USER != ''
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ env.DH_USER }}
+          password: ${{ env.DH_TOKEN }}
+
+      - id: ver
+        name: Read VERSION
+        run: |
+          echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Merge GHCR release manifest
+        run: |
+          v="${{ steps.ver.outputs.value }}"
+          docker buildx imagetools create \
+            --tag "${{ env.IMAGE }}:$v" \
+            --tag "${{ env.IMAGE }}:latest" \
+            "${{ env.IMAGE }}:$v-alpine" \
+            "${{ env.IMAGE }}:$v-armv5"
+          docker buildx imagetools inspect "${{ env.IMAGE }}:$v"
+
+      - name: Merge Docker Hub release manifest
+        if: env.DH_USER != ''
+        run: |
+          v="${{ steps.ver.outputs.value }}"
+          docker buildx imagetools create \
+            --tag "docker.io/${DH_USER}/v2raymik:$v" \
+            --tag "docker.io/${DH_USER}/v2raymik:latest" \
+            "docker.io/${DH_USER}/v2raymik:$v-alpine" \
+            "docker.io/${DH_USER}/v2raymik:$v-armv5"
+          docker buildx imagetools inspect "docker.io/${DH_USER}/v2raymik:$v"
+
   release:
-    needs: publish
+    needs: manifest
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

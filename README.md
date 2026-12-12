@@ -51,6 +51,10 @@ only. Devices we have actually tested carry a ✅.
 > are recorded there. Running it on a borrowed or production router is your
 > responsibility.
 
+All four architectures need USB or microSD storage for the container
+layers and `/data`; devices without an expansion slot (⚠️ above) cannot run
+this project even when the CPU matches an image.
+
 | Architecture | MikroTik devices | Status |
 | --- | --- | --- |
 | **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, Chateau ax, RB5009, CCR2004, CCR2116, ⚠️ hAP ax2, ⚠️ cAP ax, ⚠️ wAP ax | **Supported** — released image |

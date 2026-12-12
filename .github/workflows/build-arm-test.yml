@@ -3,16 +3,14 @@ name: build-arm-test
 # Test-only pipeline for the arm/v5 (armel) port.
 #
 # Safety properties, on purpose:
-#   * It runs only on workflow_dispatch and on pushes to port/armv5 — never on
-#     main and never on a v* tag, so pages.yml and the release job stay idle.
+#   * It runs only on workflow_dispatch — never on a push, never on main and
+#     never on a v* tag, so pages.yml and the release job stay idle.
 #   * It pushes to a separate GHCR repository (v2raymik-armtest) under
 #     sha-prefixed tags and one test-arm tag. It never writes :latest, a
 #     version tag or the production image.
 #   * build.yml and pages.yml are not modified by this workflow.
 on:
   workflow_dispatch:
-  push:
-    branches: [port/armv5]
 
 permissions:
   contents: read
@@ -69,9 +67,10 @@ jobs:
 
   publish-test:
     needs: test
-    # Never from main or a tag: those must not gain a test image, and a tag
-    # would wake pages.yml.
-    if: github.ref == 'refs/heads/port/armv5'
+    # Manual dispatch only: never from main, a branch push or a tag — those
+    # must not gain a test image, and a tag would wake pages.yml. The release
+    # pipeline in build.yml is the single source of truth for arm images.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4

@@ -161,6 +161,30 @@ If the name does not exist, the import stops and lists the names that do
 exist. Pinning on USB is fragile: the same stick can get a different number
 after a reboot, so prefer auto-detect there.
 
+## Memory ceiling (`MikMemoryHigh`)
+
+The container gets a `memory-high` ceiling — 256 MiB by default, which is
+what the 1.3.x measurements used (~113 MiB RSS under load on the hAP ax3).
+On a router with only 256 MiB of RAM that default is the whole machine, so
+lower it before importing:
+
+| Router RAM | `MikMemoryHigh` | `GOMEMLIMIT` (auto) |
+| --- | --- | --- |
+| 1 GB or more | default (256 MiB) | image default, 80 MiB |
+| 512 MiB | default; lower only if other containers share the RAM | image default, 80 MiB |
+| 256 MiB | `"134217728"` (128 MiB) | `48MiB` (set automatically) |
+
+```rsc
+:global MikMemoryHigh "134217728"
+```
+
+Below the ceiling threshold (≤160 MiB) the import also sets `GOMEMLIMIT`
+to `48MiB` so the Go heap cannot grow into the container ceiling and OOM
+the whole router; set `:global MikGoMemLimit "…"` to override. The setup
+generator's **Router RAM** selector emits exactly this line for the
+256 MiB class and nothing for the others. Changing the ceiling on an
+existing install: set the global, re-import, restart the container once.
+
 ## Side-loading the image
 
 `make save` produces a docker-archive tarball; see `docs/install-side-load.md`.

@@ -40,18 +40,20 @@ jobs:
 
       # Do not point the site at an image that has not been published yet: the
       # tag's build workflow pushes it in parallel with this job.
+      # Building four architectures under QEMU plus the manifest merge can
+      # take 6-9 minutes, so the wait budget is 15 minutes of retries.
       - name: Wait for the release image
         run: |
           v="$(cat VERSION)"
           image="ghcr.io/zebka/v2raymik:$v"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 90); do
             if docker manifest inspect "$image" >/dev/null 2>&1; then
               echo "image $image is available"
               exit 0
             fi
             sleep 10
           done
-          echo "image $image was not published within 5 minutes" >&2
+          echo "image $image was not published within 15 minutes" >&2
           exit 1
 
       - name: Publish site/ to gh-pages
