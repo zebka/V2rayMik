@@ -41,9 +41,10 @@ Set the mode to `uninstall` and re-import. The script removes the container, vet
 
 ## Supported hardware
 
-This project is built for **ARM64 (armv8)** and **AMD64 (x86_64)**. **ARMv7**
-and **ARMv5** builds (the EN7562CT CPU) exist as experimental test images
-only. Devices we have actually tested carry a ✅.
+This project is built for **ARM64 (armv8)** and **AMD64 (x86_64)**. Since
+**1.4.1** the same multi-arch image also ships **ARMv7** and **ARMv5**
+(the EN7562CT CPU); device support there is still experimental. Devices we
+have actually tested carry a ✅.
 
 > 🧪 **ARMv5 / EN7562CT is experimental.** Before installing on any ARMv5
 > device, read the [benchmarks](docs/benchmarks.md) section for the hAP ax S
@@ -58,8 +59,28 @@ this project even when the CPU matches an image.
 | Architecture | MikroTik devices | Status |
 | --- | --- | --- |
 | **ARMv8 (arm64)** | ✅ hAP ax3, ✅ L009UiGS, Chateau ax, RB5009, CCR2004, CCR2116, ⚠️ hAP ax2, ⚠️ cAP ax, ⚠️ wAP ax | **Supported** — released image |
-| **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, RB450Gx4, RB3011, RB4011, ⚠️ hAP ax lite, ⚠️ Audience, ⚠️ wAP ac, ⚠️ cAP ac | Experimental — test images from the `port/armv5` branch (`ghcr.io/zebka/v2raymik-armtest`) |
-| 🧪 **ARMv5 (armel, EN7562CT)** | ✅ hAP ax S, hEX Refresh, hEX S (2025) | Experimental — test images only; first hardware run done (install, panel, Xray tunnel over a SIM uplink; sing-box REALITY nodes failed) — **read [benchmarks](docs/benchmarks.md) first** |
+| **ARMv7 (arm32v7)** | hAP ac2, hAP ac3, RB450Gx4, RB3011, RB4011, ⚠️ hAP ax lite, ⚠️ Audience, ⚠️ wAP ac, ⚠️ cAP ac | Experimental — released since 1.4.1; read [benchmarks](docs/benchmarks.md) first |
+| 🧪 **ARMv5 (armel, EN7562CT)** | ✅ hAP ax S, hEX Refresh, hEX S (2025) | Experimental — released since 1.4.1; install + panel + both-engine tunnels verified on hardware (see [benchmarks](docs/benchmarks.md)) — **read it first** |
+
+### ARMv8 (arm64) vs ARMv5 (armel) at a glance
+
+| | **ARMv8 / arm64** | **ARMv5 / armel (EN7562CT)** |
+| --- | --- | --- |
+| **Base image** | `alpine:3.22` (musl) | `arm32v5/debian:bookworm-slim` (glibc) |
+| **Dockerfile** | `docker/Dockerfile` | `docker/Dockerfile.armv5` |
+| **Userland tools** | BusyBox provides `ip`, `httpd`, `nc`, `wget`, `pidof`, `base64` | Separate packages: `iproute2`, `procps` (`pidof`), `busybox` (`httpd`), `netcat-openbsd`, `xxd`, `dnsutils` (`nslookup`) |
+| **`jq`** | 1.8.x (Alpine) | **1.6** (Debian Bookworm) — `connect` avoids the reserved word `label` (`--arg lbl`) |
+| **Sing-box asset** | `linux-arm64-musl` | `linux-armv5` (native glibc build) |
+| **Xray asset** | `linux-arm64-v8a` | `linux-arm32-v5` |
+| **Why a separate build?** | — | Alpine has no armel port, and an armv7 binary hits ARMv7-only instructions and dies with SIGILL on EN7562CT |
+| **Compressed size (1.4.1)** | ~51 MB | ~117 MB (Debian base + separate packages; ~2.3× larger) |
+| **Panel / engines** | Identical `/app` layout, scripts, panel and both engines | Same layout and behaviour (verified in CI on all architectures) |
+| **Typical devices** | hAP ax3, L009UiGS, RB5009, CCR series | hAP ax S, hEX Refresh, hEX S (2025) |
+
+One image tag, four platforms: RouterOS pulls the manifest and gets the
+build that matches your CPU — you never pick an architecture by hand. The
+ARMv5 build is heavier and slower to pull on a busy or mobile uplink, and
+its CPU is easier to saturate (see [benchmarks](docs/benchmarks.md)).
 
 ⚠️ = no USB/microSD expansion slot. Those models cannot take the external
 disk this project needs, so they are not suitable here even though their CPU
