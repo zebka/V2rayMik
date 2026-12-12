@@ -20,7 +20,7 @@ hardware before leaving it unattended.
 | hAP ax3 (arm64, 1 GB) | not recorded separately | ~0.7% router CPU at ~113.4 MiB container RSS during the Speedtest runs below |
 | CHR x86_64 (2 vCPU, 1536 MiB) | 4% after connect | not separately sampled during downloads; free memory fell to 148.7 MiB with the tunnel up |
 | L009UiGS (arm64, 2×800 MHz, 512 MiB) | 2% after the manual-scope test | single sequential panel downloads; the 800 MHz CPU, not the path, was the ceiling |
-| hAP ax S (EN7562CT arm32v5, 512 MiB, SIM uplink) | 0–1% with the container up but no active node; ~1% in later idle samples | panel parsing before the list cache briefly pegged `jq` (~80% in WinBox Profile); after the cache, full `state` polls dropped from ~82 s to ~2.2 s. Tunnel downloads were uplink-bound (10–13 Mbps), so no saturated-CPU throughput number exists for this device. |
+| hAP ax S (EN7562CT arm32v5, 512 MiB, SIM uplink) | 0–1% with the container up but no active node; ~1% in later idle samples | **50–60% observed under load** during panel/node tests; panel parsing before the list cache briefly pegged `jq` (~80% in WinBox Profile); after the cache, full `state` polls dropped from ~82 s to ~2.2 s. Tunnel downloads were uplink-bound (10–13 Mbps), so no saturated-CPU throughput number exists for this device. |
 
 Use on a device you do not own, cannot reach, or cannot afford to have slow
 or reboot is **your responsibility**: monitor CPU and memory after install,
@@ -157,8 +157,9 @@ What was measured:
     50 MB, 11.4 Mbps in the final cached-image run.
   - USA / NL (sing-box): `reality verification failed`.
   - Tr-CF2 (sing-box): `timed out after 8s`.
-- CPU during the final tests: 0–1% load, 274–296 MiB free of 512 MiB —
-  the CPU is not the bottleneck here; the SIM uplink and node paths are.
+- CPU: 0–1% load at idle (no active node), **50–60% observed under load**
+  during panel/node tests; 274–296 MiB free of 512 MiB — the CPU is not the
+  bottleneck here; the SIM uplink and node paths are.
 
 So on real EN7562CT hardware the experimental armv5 image installs, serves
 the panel, resolves hostnames (after `fafe755`), caches the list, and
