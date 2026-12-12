@@ -89,6 +89,17 @@ assert_eq "$(engine_of_link 'hysteria2://p@a.test:443?sni=b.test')" "sing-box" "
 assert_eq "$(engine_of_link 'tuic://i:p@a.test:443?sni=b.test')" "sing-box" "tuic stays on sing-box"
 assert_eq "$(engine_of_link 'vless://u@a.test:443?encryption=ml-kem-768&security=tls&sni=b.test')" "xray" "vless encryption goes to xray"
 
+# REALITY goes to Xray even without xhttp/encryption: upstream sing-box
+# strips X25519MLKEM768 from the ClientHello (SagerNet/sing-box#4520), so a
+# plain REALITY vless fails there while Xray (which keeps the ML-KEM group)
+# works — including on older REALITY servers that never required it. Measured
+# on EN7562CT hardware: USA/NL failed via sing-box and passed via Xray.
+assert_eq "$(engine_of_link 'vless://u@a.test:443?type=tcp&security=reality&pbk=p&sid=ab&sni=b.test')" "xray" "plain vless reality goes to xray"
+assert_eq "$(engine_of_link 'vless://u@a.test:443?type=tcp&security=reality&support-x25519mlkem768=1&pbk=p&sid=ab&sni=b.test')" "xray" "mlkem reality goes to xray"
+assert_eq "$(engine_of_link 'vless://u@a.test:443?type=tcp&security=tls&sni=b.test')" "sing-box" "plain tls stays on sing-box"
+assert_eq "$(engine_of_link 'trojan://p@a.test:443?type=tcp&security=reality&pbk=p&sid=ab&sni=b.test')" "xray" "trojan reality goes to xray"
+assert_eq "$(engine_of_link 'trojan://p@a.test:443?type=tcp&security=tls&sni=b.test')" "sing-box" "trojan tls stays on sing-box"
+
 xr=$(link_to_xray_outbound 'vless://u@a.test:443?type=xhttp&path=/sub&host=c.test&security=reality&sni=reality.test&pbk=pubkey&sid=abcd&fp=chrome')
 printf '%s' "$xr" | jq -e '.protocol == "vless"' >/dev/null || fail "xray vless protocol"
 printf '%s' "$xr" | jq -e '.settings.vnext[0].address == "a.test"' >/dev/null || fail "xray vless address"
@@ -102,6 +113,29 @@ printf '%s' "$xr" | jq -e '.streamSettings.xhttpSettings.host == "c.test"' >/dev
 xr=$(link_to_xray_outbound 'vless://u@a.test:443?type=splithttp&path=/s&security=tls&sni=t.test&alpn=h2,http/1.1')
 printf '%s' "$xr" | jq -e '.streamSettings.network == "xhttp"' >/dev/null || fail "splithttp maps to xhttp"
 printf '%s' "$xr" | jq -e '.streamSettings.tlsSettings.alpn == ["h2","http/1.1"]' >/dev/null || fail "xray tls alpn"
+
+# spx from the link must survive into realitySettings.spiderX; without it the
+# REALITY handshake uses Xray's empty default, which some servers reject.
+xr=$(link_to_xray_outbound 'vless://u@a.test:443?type=tcp&security=reality&sni=reality.test&pbk=pubkey&sid=abcd&fp=chrome&spx=%2Fspider-path')
+printf '%s' "$xr" | jq -e '.streamSettings.realitySettings.spiderX == "/spider-path"' >/dev/null || fail "spx preserved as spiderX"
+
+xr=$(link_to_xray_outbound 'vless://u@a.test:443?type=tcp&security=reality&sni=reality.test&pbk=pubkey&sid=abcd')
+printf '%s' "$xr" | jq -e '.streamSettings.realitySettings.spiderX == ""' >/dev/null || fail "missing spx defaults to empty spiderX"
+
+# Trojan REALITY must carry its pbk/sid/spx into the Xray outbound, and a
+# REALITY link without pbk must fail loudly instead of building plain TLS.
+xr=$(link_to_xray_outbound 'trojan://pw@a.test:443?type=tcp&security=reality&sni=reality.test&pbk=pubkey&sid=abcd&fp=firefox&spx=%2Ft-spider')
+printf '%s' "$xr" | jq -e '.protocol == "trojan"' >/dev/null || fail "xray trojan protocol"
+printf '%s' "$xr" | jq -e '.streamSettings.security == "reality"' >/dev/null || fail "xray trojan reality security"
+printf '%s' "$xr" | jq -e '.streamSettings.realitySettings.publicKey == "pubkey"' >/dev/null || fail "xray trojan reality pbk"
+printf '%s' "$xr" | jq -e '.streamSettings.realitySettings.shortId == "abcd"' >/dev/null || fail "xray trojan reality sid"
+printf '%s' "$xr" | jq -e '.streamSettings.realitySettings.spiderX == "/t-spider"' >/dev/null || fail "xray trojan spx preserved"
+
+set +e
+trojan_err=$(link_to_xray_outbound 'trojan://pw@a.test:443?type=tcp&security=reality&sni=reality.test' 2>&1); trojan_code=$?
+set -e
+assert_eq "$trojan_code" "2" "trojan reality without pbk exit"
+assert_match "$trojan_err" "reality without pbk" "trojan reality without pbk is named"
 
 assert_eq "$(xray_endpoint_of "$XOUT")" "a.test:443" "xray endpoint_of"
 pinned=$(xray_pin "$XOUT" 203.0.113.9)

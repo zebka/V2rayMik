@@ -95,6 +95,7 @@ uri_enc() {
 # library): flat keys plus one level of reality-opts/ws-opts/grpc-opts.
 # Flow-style maps and anchors are not understood and simply yield no link.
 subs_clash_to_links() {
+  ctmp=$(mktemp)
   awk '
     function clean(v) {
       sub(/[ \t]+$/, "", v)
@@ -104,7 +105,7 @@ subs_clash_to_links() {
     }
     function flush() {
       if (name != "" && type != "" && server != "" && port != "") {
-        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
+        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
           name, type, server, port, uuid, password, cipher, network, servername, \
           fp, flow, tlsopt, pubkey, shortid, skip, path, hosth, svc, obfs, obfspass
       }
@@ -165,7 +166,10 @@ subs_clash_to_links() {
       }
     }
     END { flush() }
-  ' "$1" 2>/dev/null | while IFS="$(printf '\037')" read -r name type server port uuid password cipher network servername fp flow tlsopt pubkey shortid skip path hosth svc obfs obfspass; do
+  ' "$1" 2>/dev/null > "$ctmp"
+  # Feed the loop from a file, not the pipe: commands inside the loop body
+  # (uri_enc/jq) share the pipe's stdin under dash and can consume rows.
+  while IFS="$(printf '\037')" read -r name type server port uuid password cipher network servername fp flow tlsopt pubkey shortid skip path hosth svc obfs obfspass; do
     [ -n "$server" ] && [ -n "$port" ] || continue
     label=$(uri_enc "$name")
     sni=$servername
@@ -227,7 +231,8 @@ subs_clash_to_links() {
         printf '#%s\n' "$label"
         ;;
     esac
-  done
+  done < "$ctmp"
+  rm -f "$ctmp"
 }
 
 # subs_decode <raw-file> — one link per line, whatever the payload shape.
@@ -242,12 +247,12 @@ subs_decode() {
   # rest of the pipeline only understands one link per line.
   case "$trimmed" in
     '{'*)
-      subs_json_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$'
+      subs_json_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' || true
       return 0
       ;;
   esac
   if head -c 4000 "$raw" 2>/dev/null | grep -q '^proxies:'; then
-    subs_clash_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$'
+    subs_clash_to_links "$raw" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' || true
     return 0
   fi
   case "$head" in
@@ -261,7 +266,7 @@ subs_decode() {
   esac \
     | tr -d '\r' \
     | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-    | grep -v '^$'
+    | grep -v '^$' || true
 }
 
 # subs_usable <link> — parseable and not a placeholder pointing at this host.
@@ -288,6 +293,14 @@ subs_usable() {
 # md5 (gen_of); a mismatch rebuilds. Counts come from the cache too, so
 # state never re-parses. Only the count is trusted from a short/corrupt
 # cache — anything else falls back to a rebuild.
+#
+# The stored gen carries a routing version prefix: engine routing is part of
+# what a cached row means, so bumping the version forces one rebuild instead
+# of serving stale sing-box tags for links that now route to Xray.
+SUB_LIST_CACHE_VER=2
+subs_cache_gen() {
+  printf 'v%s:%s' "$SUB_LIST_CACHE_VER" "$(gen_of "$1")"
+}
 subs_cache() {
   cache_dir=${DATA_DIR:-/data}
   printf '%s' "${SUB_LIST_CACHE:-$cache_dir/sub-list.json}"
@@ -312,7 +325,7 @@ subs_ensure_cache() {
   cache=$(subs_cache_path "$raw")
   [ -n "$cache" ] || return 0
   [ -f "$raw" ] || return 0
-  gen=$(gen_of "$raw")
+  gen=$(subs_cache_gen "$raw")
   mkdir -p "$(dirname "$cache")" 2>/dev/null || return 0
   # Fast path: a matching gen means the cache is fresh; no lock needed.
   _cached_gen=$(head -n 1 "$cache.gen" 2>/dev/null || true)
@@ -355,7 +368,7 @@ subs_count_cached() {
   [ -f "$cache.gen" ] || return 1
   _g=$(head -n 1 "$cache.gen" 2>/dev/null)
   _n=$(sed -n 2p "$cache.gen" 2>/dev/null)
-  [ "$_g" = "$(gen_of "$raw")" ] || return 1
+  [ "$_g" = "$(subs_cache_gen "$raw")" ] || return 1
   printf '%s' "${_n:-0}"
 }
 
@@ -364,7 +377,7 @@ subs_list_cached() {
   cache=$(subs_cache_path "$raw")
   subs_ensure_cache "$raw"
   [ -n "$cache" ] && [ -f "$cache" ] && [ -s "$cache" ] \
-    && [ "$(head -n 1 "$cache.gen" 2>/dev/null)" = "$(gen_of "$raw")" ] \
+    && [ "$(head -n 1 "$cache.gen" 2>/dev/null)" = "$(subs_cache_gen "$raw")" ] \
     && { cat "$cache"; return 0; }
   subs_list "$raw"
 }

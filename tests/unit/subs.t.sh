@@ -142,13 +142,15 @@ assert_match "$(subs_reject_reason "$D/junk.txt")" "bytes" \
 # --- dual engine in one list ---------------------------------------------
 { printf '%s\n' 'vless://u@203.0.113.9:443?type=xhttp&path=/x&security=reality&sni=r.test&pbk=pub&sid=abcd#Rly';
   printf '%s\n' 'vless://11111111-1111-4111-8111-111111111111@203.0.113.9:443?type=tcp&security=tls&sni=s.test#Plain';
+  printf '%s\n' 'vless://22222222-2222-4222-8222-222222222222@192.0.2.5:8443?type=tcp&security=reality&pbk=pub2&sid=ef01&sni=r2.test&fp=chrome#RlyTcp';
   printf '%s\n' 'hy2://pw@198.51.100.7:22001?sni=h.test#HY2';
   printf '%s\n' 'tuic://abc:def@192.0.2.5:10443?sni=t.test#TUIC'; } > "$D/mixed.txt"
 out=$(subs_list "$D/mixed.txt")
-printf '%s' "$out" | jq -e '.entries | length == 4' >/dev/null || fail 'mixed list must keep all four rows'
+printf '%s' "$out" | jq -e '.entries | length == 5' >/dev/null || fail 'mixed list must keep all five rows'
 printf '%s' "$out" | jq -e '.entries[0].engine == "xray"' >/dev/null || fail 'xhttp row must be tagged xray'
 printf '%s' "$out" | jq -e '.entries[1].engine == "sing-box"' >/dev/null || fail 'vless/tcp row must be tagged sing-box'
-printf '%s' "$out" | jq -e '.entries[2].engine == "sing-box"' >/dev/null || fail 'hysteria2 row must be tagged sing-box'
+printf '%s' "$out" | jq -e '.entries[2].engine == "xray"' >/dev/null || fail 'plain reality row must be tagged xray'
+printf '%s' "$out" | jq -e '.entries[3].engine == "sing-box"' >/dev/null || fail 'hysteria2 row must be tagged sing-box'
 
 # --- Clash YAML --------------------------------------------------------------
 cat > "$D/clash.yaml" <<'YAML'

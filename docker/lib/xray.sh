@@ -11,6 +11,15 @@ XRAY_SOCKS_PORT=${XRAY_SOCKS_PORT:-10810}
 # engine_of_link <link> — prints sing-box or xray.
 # Xray only earns its keep when the node needs xhttp/splithttp or vless
 # encryption; everything else stays on sing-box.
+#
+# REALITY is the exception: upstream sing-box strips X25519MLKEM768 from the
+# ClientHello (SagerNet/sing-box#4520), while Xray servers >= 26.9.8 may
+# require it. The same link therefore failed with sing-box and passed when
+# forced through Xray (measured on EN7562CT hardware). Route every
+# security=reality vless/trojan link to Xray — including links that omit the
+# support-x25519mlkem768 flag, which some providers do even on ML-KEM
+# servers. Xray 26.11.9 also speaks plain REALITY, so the broader rule is
+# compatible both ways; it only costs the local SOCKS hop.
 engine_of_link() {
   link=$1
   case "$link" in
@@ -25,6 +34,13 @@ engine_of_link() {
       case "$link" in *\?*) ;; *) query="" ;; esac
       net=$(qs "$query" type)
       case "$net" in xhttp|splithttp) printf 'xray'; return 0 ;; esac
+      sec=$(qs "$query" security)
+      case "$sec" in reality) printf 'xray'; return 0 ;; esac
+      sup=$(qs "$query" support-x25519mlkem768)
+      case "$sup" in
+        ""|0|false|FALSE|no|NO) ;;
+        *) printf 'xray'; return 0 ;;
+      esac
       enc=$(qs "$query" encryption)
       case "$enc" in ""|none) printf 'sing-box' ;; *) printf 'xray' ;; esac
       return 0
@@ -34,7 +50,9 @@ engine_of_link() {
 }
 
 # xray_stream <type> <path> <host> <serviceName> <sni> <allowInsecure> <fp>
-#            <publicKey> <shortId> <alpn> — prints the streamSettings object.
+#            <publicKey> <shortId> <alpn> <spx> — prints the streamSettings
+#            object. <spx> is the REALITY spiderX path from the link; empty
+#            keeps Xray's default.
 xray_stream() {
   net=${1:-tcp}
   path=${2:-/}
@@ -46,13 +64,14 @@ xray_stream() {
   pbk=${8:-}
   sid=${9:-}
   alpn=${10:-}
+  spx=${11:-}
 
   case "$net" in ""|tcp|raw) net=tcp ;; esac
 
   sec=""
   if [ -n "$pbk" ]; then
-    sec=$(jq -cn --arg sni "$sni" --arg pbk "$pbk" --arg sid "$sid" --arg fp "${fp:-chrome}" \
-      '{security:"reality",realitySettings:{serverName:$sni,publicKey:$pbk,shortId:$sid,fingerprint:$fp,spiderX:""}}')
+    sec=$(jq -cn --arg sni "$sni" --arg pbk "$pbk" --arg sid "$sid" --arg fp "${fp:-chrome}" --arg spx "$spx" \
+      '{security:"reality",realitySettings:{serverName:$sni,publicKey:$pbk,shortId:$sid,fingerprint:$fp,spiderX:$spx}}')
   elif [ -n "$sni" ] || [ -n "$insec" ] || [ -n "$fp" ] || [ -n "$alpn" ]; then
     ail=false
     case "$insec" in 1|true|TRUE|yes) ail=true ;; esac
@@ -111,6 +130,7 @@ link_vless_xray() {
   pbk=$(qs "$2" pbk)
   sid=$(qs "$2" sid)
   alpn=$(qs "$2" alpn)
+  spx=$(qs "$2" spx)
 
   case "$sec" in
     tls|reality|""|none) ;;
@@ -122,7 +142,7 @@ link_vless_xray() {
   esac
 
   stream=$(xray_stream "$(qs "$2" type)" "$(qs "$2" path)" "$(qs "$2" host)" \
-    "$(qs "$2" serviceName)" "$sni" "" "$fp" "$pbk" "$sid" "$alpn") \
+    "$(qs "$2" serviceName)" "$sni" "" "$fp" "$pbk" "$sid" "$alpn" "$spx") \
     || link_fail "unsupported-transport: $(qs "$2" type)"
 
   jq -cn --arg addr "$HOST" --argjson port "$PORT" --arg id "$id" --arg flow "$flow" --arg enc "$enc" \
@@ -184,13 +204,21 @@ link_trojan_xray() {
   fp=$(qs "$2" fp)
   alpn=$(qs "$2" alpn)
   insec=$(qs "$2" allowInsecure)
+  pbk=$(qs "$2" pbk)
+  sid=$(qs "$2" sid)
+  spx=$(qs "$2" spx)
 
   case "$sec" in ""|tls|reality) ;; *) link_fail "unsupported-security: $sec" ;; esac
   # Trojan is TLS by definition in practice; keep the link honest.
   [ -n "$sni" ] || link_fail "bad-link: trojan without sni"
+  # REALITY without a public key can never verify; fail loudly instead of
+  # silently downgrading to a plain-TLS outbound that will not connect.
+  case "$sec" in
+    reality) [ -n "$pbk" ] || link_fail "bad-link: reality without pbk" ;;
+  esac
 
   stream=$(xray_stream "$(qs "$2" type)" "$(qs "$2" path)" "$(qs "$2" host)" \
-    "$(qs "$2" serviceName)" "$sni" "$insec" "$fp" "" "" "$alpn") \
+    "$(qs "$2" serviceName)" "$sni" "$insec" "$fp" "$pbk" "$sid" "$alpn" "$spx") \
     || link_fail "unsupported-transport: $(qs "$2" type)"
 
   jq -cn --arg addr "$HOST" --argjson port "$PORT" --arg pass "$pass" \
