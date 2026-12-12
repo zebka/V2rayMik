@@ -157,16 +157,36 @@ What was measured:
     50 MB, 11.4 Mbps in the final cached-image run.
   - USA / NL (sing-box): `reality verification failed`.
   - Tr-CF2 (sing-box): `timed out after 8s`.
+- REALITY attribution (confirmed after the runs above): the USA/NL failures
+  are **not** an armv5 bug, not the node, not the SIM uplink and not the
+  router clock (the clock was ~15.5 h behind during the first runs;
+  correcting it to exact UTC repeated the identical sing-box failure, while
+  the same USA link then passed **204 / US** when forced through Xray).
+  Root cause is upstream `SagerNet/sing-box#4520`: official sing-box strips
+  `X25519MLKEM768` from the REALITY ClientHello, while Xray servers
+  >= 26.9.8 may require that group. USA and NL carry
+  `support-x25519mlkem768`, so sing-box fails verification and Xray passes.
+  Fixed by routing every `security=reality` vless/trojan link (and any
+  truthy `support-x25519mlkem768`) to Xray and preserving `spx` as
+  `spiderX` (`ffacadc` on `main`; `885f779` merge on `port/armv5`).
+- Re-test on this device with the routing fix (1 MB panel tests, clock
+  correct, SIM uplink):
+  - Tr-CF1 (`security=tls`, `type=ws`, sing-box control): `timed out after 8s`.
+  - FI: code 204, exit FI, 3.4 Mbps (now classified xray).
+  - USA: code 204, exit US, 3.3 Mbps (now classified xray; previously
+    `reality verification failed` via sing-box).
+  - Tr-Direct: code 204, exit TR, 3.4 Mbps (xray regression pass).
 - CPU: 0–1% load at idle (no active node), **50–60% observed under load**
   during panel/node tests; 274–296 MiB free of 512 MiB — the CPU is not the
   bottleneck here; the SIM uplink and node paths are.
 
 So on real EN7562CT hardware the experimental armv5 image installs, serves
 the panel, resolves hostnames (after `fafe755`), caches the list, and
-tunnels through the Xray engine. The sing-box failures above are recorded
-as measured; whether they are node/path-specific or sing-box-on-armv5
-specific needs a sing-box node known-good on another device over the same
-SIM uplink before it can be called one way or the other. Do not quote the
+tunnels through the Xray engine. The earlier sing-box REALITY failures are
+attributed to upstream `SagerNet/sing-box#4520` (above), not to the armv5
+build; the routing fix was re-tested on this device with FI, USA and
+Tr-Direct all passing via Xray. The remaining sing-box control, Tr-CF1,
+timed out over the SIM uplink and is recorded as measured. Do not quote the
 Mbps figures as device capability.
 
 ## Not measured yet
