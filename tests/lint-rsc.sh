@@ -103,6 +103,12 @@ need 'dst-address-list=!mik-private'         # the container stays out of privat
 need ':global MikScope "all"'                # backward-compatible default
 need ':global MikSrcAddress'                 # the list-mode client sources
 need ':global MikTouchDns'                   # DNS override
+need ':global MikMemoryHigh'                 # one container memory ceiling, per device
+need 'memory-high=$MikMemoryHigh'            # the ceiling is a knob, not four literals
+need ':global MikGoMemLimit ""'              # the Go heap ceiling is opt-in
+need 'key=GOMEMLIMIT'                        # RouterOS passes it as a container env
+need '167772160'                             # the small-device threshold (160 MiB)
+need '48MiB'                                 # the small-device Go heap ceiling
 need ':global MikDnsSavedAllowRemote'        # a clean DNS restore needs both values
 need '# --- scope: all ---'
 need '# --- scope: lan ---'

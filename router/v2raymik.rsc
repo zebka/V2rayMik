@@ -49,6 +49,8 @@
 :global MikBridge
 :global MikRegistryFallback
 :global MikTunMtu
+:global MikMemoryHigh
+:global MikGoMemLimit
 :global MikDnsSavedServers
 :global MikFasttrackSaved
 :global MikFasttrackSavedMark
@@ -134,6 +136,16 @@
 # restart the container once. Editing the env list by hand does not survive
 # the next import, which overwrites it from this global (empty removes it).
 :if ([:typeof $MikAdminToken] = "nothing") do={ :global MikAdminToken "" }
+# The container's memory ceiling, in bytes. 256 MiB is the ceiling the 1.3.x
+# builds use and what docs/benchmarks.md measured (~113 MiB RSS under load), so
+# it stays the default. On a 256 MB device it is the whole router's RAM: lower
+# it (134217728 = 128 MiB is the first value worth measuring there) rather than
+# letting the kernel OOM the container.
+:if ([:typeof $MikMemoryHigh] = "nothing") do={ :global MikMemoryHigh "268435456" }
+# Empty means "decide from MikMemoryHigh": below or at 160 MiB the Go heap
+# needs a ceiling lower than memory-high; at the 256 MiB default the image's
+# own 80MiB default is used. Set this explicitly (e.g. "48MiB") to override.
+:if ([:typeof $MikGoMemLimit] = "nothing") do={ :global MikGoMemLimit "" }
 :if ([:typeof $MikAllowContainerToLan] = "nothing") do={ :global MikAllowContainerToLan false }
 :if ([:typeof $MikBridge] = "nothing") do={ :global MikBridge "containers" }
 :if ([:typeof $MikMode] = "nothing") do={ :global MikMode "install" }
@@ -468,6 +480,30 @@
   :do { /container envs set [find where list=$MikContainerName and key="TUN_MTU"] value=$MikTunMtu } on-error={}
 }
 
+# The Go runtime has its own soft ceiling (GOMEMLIMIT in entrypoint.sh). Keep
+# it below memory-high: on a 256 MB device the container ceiling is lowered to
+# 128 MiB, and a Go heap that grows into it makes the kernel OOM the whole
+# router. An explicit MikGoMemLimit wins; otherwise use 48MiB when the container
+# ceiling is at or below 160 MiB, and remove the env at the 256 MiB default so
+# the image keeps its own 80MiB default.
+:local goMemLimit ""
+:if ($MikGoMemLimit != "") do={
+  :set goMemLimit $MikGoMemLimit
+} else={
+  :if ([:tonum $MikMemoryHigh] <= 167772160) do={ :set goMemLimit "48MiB" }
+}
+:if ($goMemLimit != "") do={
+  :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] = 0) do={
+    /container envs add list=$MikContainerName key=GOMEMLIMIT value=$goMemLimit
+  } else={
+    :do { /container envs set [find where list=$MikContainerName and key="GOMEMLIMIT"] value=$goMemLimit } on-error={}
+  }
+} else={
+  :if ([:len [/container envs find where list=$MikContainerName and key="GOMEMLIMIT"]] > 0) do={
+    /container envs remove [find where list=$MikContainerName and key="GOMEMLIMIT"]
+  }
+}
+
 # Optional panel password (MikAdminToken above). Empty removes the env again,
 # so clearing the global returns the panel to the documented no-password mode.
 :if ([:len $MikAdminToken] > 0) do={
@@ -502,7 +538,7 @@
       root-dir=$rootDir dns=1.1.1.1 \
       envlist=$MikContainerName start-on-boot=yes restart-policy=always \
       check-certificate=$MikCheckCertificate mountlists=MOUNT_MIK_DATA \
-      memory-high=268435456 logging=yes
+      memory-high=$MikMemoryHigh logging=yes
     :set fresh true
   }
 } else={
@@ -511,7 +547,7 @@
       root-dir=$rootDir dns=1.1.1.1 \
       envlist=$MikContainerName start-on-boot=yes restart-policy=always \
       check-certificate=$MikCheckCertificate mountlists=MOUNT_MIK_DATA \
-      memory-high=268435456 logging=yes
+      memory-high=$MikMemoryHigh logging=yes
     :set fresh true
   }
 }
@@ -576,7 +612,7 @@
         root-dir=$rootDir dns=1.1.1.1 \
         envlist=$MikContainerName start-on-boot=yes restart-policy=always \
         check-certificate=no mountlists=MOUNT_MIK_DATA \
-        memory-high=268435456 logging=yes
+        memory-high=$MikMemoryHigh logging=yes
       :for i from=1 to=60 do={
         :if ($started = false) do={
           :do {
@@ -615,7 +651,7 @@
 # crashed process is still restarted by restart-policy.
 :do {
   /container set [find where name=$MikContainerName] healthcheck-cmd="/bin/sh -c 'if [ ! -f /data/state.json ] && ! env | grep -q ^NODE_LINK=. && [ ! -f /etc/sing-box/outbound.json ]; then exit 0; fi; ip link show tun0 >/dev/null 2>&1 && pidof sing-box >/dev/null 2>&1 && wget -q -T 10 -O /dev/null http://www.gstatic.com/generate_204'" \
-    healthcheck-interval=00:01:00 healthcheck-start-period=00:01:30 healthcheck-retries=8 stop-on-unhealthy=no memory-high=268435456
+    healthcheck-interval=00:01:00 healthcheck-start-period=00:01:30 healthcheck-retries=8 stop-on-unhealthy=no memory-high=$MikMemoryHigh
 } on-error={ :log warning "v2raymik: could not set a healthcheck (RouterOS too old?) — the container still runs" }
 
 # --- routing ------------------------------------------------------------------
