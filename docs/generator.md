@@ -21,7 +21,7 @@ Everything runs in the browser. No server receives user data.
   only the addresses entered in the client field; `all` is the 1.3.x
   full-tunnel default of the import file; `manual` installs plumbing only.
 - **Clients (list mode)** — comma-separated IPs/CIDRs written to
-  `:global MikSrcAddress`, from which the import fills the `mik-clients`
+  `:global MikSrcAddress`, from which the import fills the `v2raymik-clients`
   address-list. More entries can be added later in Winbox without re-importing.
 - **Panel port (LAN)** — the TCP port the panel listens on inside the LAN.
   Default `8081`.

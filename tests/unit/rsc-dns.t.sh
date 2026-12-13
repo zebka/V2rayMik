@@ -9,12 +9,12 @@ rsc="$root/router/v2raymik.rsc"
 has() { grep -qF -- "$1" "$rsc" && echo yes || echo no; }
 block() { awk -v start="$1" -v stop="$2" '$0 ~ start {f=1} $0 ~ stop {f=0} f' "$rsc"; }
 
-# The four mangle rules make the redirected packets enter mik-tunnel: mangle
+# The four mangle rules make the redirected packets enter v2raymik-tunnel: mangle
 # prerouting runs before dstnat, so a local-bound DNS query needs its own
 # routing mark before the destination is rewritten.
-for tag in 'mik: dns to tunnel (mark udp)' 'mik: dns to tunnel (mark tcp)' \
-           'mik: dns to tunnel (route udp)' 'mik: dns to tunnel (route tcp)' \
-           'mik: dns to tunnel (udp)' 'mik: dns to tunnel (tcp)'; do
+for tag in 'v2raymik: dns to tunnel (mark udp)' 'v2raymik: dns to tunnel (mark tcp)' \
+           'v2raymik: dns to tunnel (route udp)' 'v2raymik: dns to tunnel (route tcp)' \
+           'v2raymik: dns to tunnel (udp)' 'v2raymik: dns to tunnel (tcp)'; do
   assert_eq "$(has "$tag")" "yes" "the rule $tag exists"
 done
 
@@ -29,7 +29,7 @@ list=$(block '^# --- scope: list ---' '^# --- scope: manual ---')
 all=$(block '^# --- scope: all ---' '^# --- scope: lan ---')
 for scope in lan list; do
   eval "body=\$$scope"
-  assert_match "$body" 'mik: dns to tunnel' "$scope redirects DNS"
+  assert_match "$body" 'v2raymik: dns to tunnel' "$scope redirects DNS"
   assert_match "$body" 'src-address-list=' "$scope restricts the redirect by source"
   assert_no_match "$body" '/ip dns set' "$scope leaves /ip dns alone"
 done

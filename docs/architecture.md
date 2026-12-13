@@ -1,18 +1,18 @@
 # Architecture
 
-![Packet flow: LAN client or router → prerouting mangle → route lookup into mik-tunnel → srcnat to 172.17.0.1, then veth-mik → tun0 → engine (sing-box or Xray) → your node → Internet; the return path is un-NATed back to the client](images/architecture.png)
+![Packet flow: LAN client or router → prerouting mangle → route lookup into v2raymik-tunnel → srcnat to 172.17.0.1, then veth-v2raymik → tun0 → engine (sing-box or Xray) → your node → Internet; the return path is un-NATed back to the client](images/architecture.png)
 
 ## The path a packet takes
 
 1. A LAN client (or the router) sends to any IPv4 destination other than the
    container subnet.
-2. `chain=prerouting` mangle marks the packet into the `mik-tunnel` routing
+2. `chain=prerouting` mangle marks the packet into the `v2raymik-tunnel` routing
    table. Which sources are marked depends on `MikScope`: all sources (`all`),
-   RFC1918 sources (`lan`), or address-list `mik-clients` (`list`). Only `all`
+   RFC1918 sources (`lan`), or address-list `v2raymik-clients` (`list`). Only `all`
    also marks `chain=output`, so the other scopes leave router management on
    the main table. The container's own subnet is exempted before any mark rule,
    so the transport never marks itself. `manual` adds no mangle rules.
-3. The router looks up `mik-tunnel`, finds `0.0.0.0/0 gateway=172.17.0.2
+3. The router looks up `v2raymik-tunnel`, finds `0.0.0.0/0 gateway=172.17.0.2
    distance=1`, and forwards to the veth.
 4. `srcnat` masquerades the flow to `172.17.0.1`, the router's address on the
    veth. The container therefore never sees a LAN address.
@@ -33,7 +33,7 @@ outside the selected scope uses the main table and is not fail-closed — in
 `lan` and `list` add a DNS path for their clients: port-53 queries to the
 router are `dst-address-type=local` at prerouting time, so they get their own
 connection and routing marks before `dstnat` rewrites them to `1.1.1.1`. The
-routing decision then uses the mark and sends the query into `mik-tunnel`,
+routing decision then uses the mark and sends the query into `v2raymik-tunnel`,
 where sing-box's `hijack-dns` answers it. `in-interface!=veth` on the dstnat
 rules keeps the container out of this path.
 
@@ -73,7 +73,7 @@ and nothing else: the router could resolve the container's MAC, `ping 172.17.0.2
 timed out, TCP to the container timed out, and the container's replies never
 arrived — while the container itself could reach `172.17.0.1` without trouble.
 
-Putting `172.17.0.1/24` directly on `veth-mik` fixed it immediately. The scripts
+Putting `172.17.0.1/24` directly on `veth-v2raymik` fixed it immediately. The scripts
 therefore create no bridge at all. A leftover bridge from an older install is
 removed by the uninstall path only if this project created it.
 
@@ -127,10 +127,10 @@ lint rule in this repo:
 
 | Symptom | Cause |
 | --- | --- |
-| `ip: can't find device 'eth0'`, tunnel loops | RouterOS names the container's NIC after the veth (`veth-mik`) |
+| `ip: can't find device 'eth0'`, tunnel loops | RouterOS names the container's NIC after the veth (`veth-v2raymik`) |
 | Every dial fails, route looks right | `/32` installed with `dev` instead of `via <gateway>` |
 | Tunnel never comes up with a hostname endpoint | DNS-through-the-tunnel deadlock |
-| Marked route "active", packets vanish | gateway reachable only from `main`; needs a connected route inside `mik-tunnel` |
+| Marked route "active", packets vanish | gateway reachable only from `main`; needs a connected route inside `v2raymik-tunnel` |
 | Everything works, then a 10 MB download stalls at 0 | MSS clamp missing in `chain=output` |
 | Router's own traffic dies inside the container | it left with the WAN address as source; masquerade towards the veth fixes it |
 | Router could ARP the container but never talk to it | the bridge layout; address on the veth fixes it |

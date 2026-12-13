@@ -1,7 +1,7 @@
 # Route planning and container bring-up. Sourced by entrypoint.sh.
 
 # detect_egress — the container's real interface name. RouterOS names the
-# container's NIC after the veth (veth-mik), not eth0, so this must never be
+# container's NIC after the veth (veth-v2raymik), not eth0, so this must never be
 # hard-coded. It must also skip `tun0`: once the engine is up, a `default dev tun0`
 # can appear before the real one, and a /32 bypass installed through the tunnel
 # is a loop.

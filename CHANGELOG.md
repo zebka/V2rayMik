@@ -1,4 +1,28 @@
 # Changelog
+## Unreleased
+
+### Changed
+
+- **Every router object now carries the full project name.** Comments are
+  `v2raymik: ...` instead of `mik: ...`, the routing table is
+  `v2raymik-tunnel` (was `mik-tunnel`), the address lists are
+  `v2raymik-private` / `v2raymik-clients`, the connection mark is
+  `v2raymik-conn`, the mount list is `MOUNT_V2RAYMIK_DATA`, the tmp dir is
+  `v2raymik-tmp`, and the default veth is `veth-v2raymik`. No behaviour
+  changes: same rules, same scope logic, same panel.
+
+### Upgrade
+
+- Nothing to do. Re-importing the new `v2raymik.rsc` on a 1.4.1 install
+  migrates the names in place: the old table routes move to
+  `v2raymik-tunnel`, user entries in `mik-clients` are folded into
+  `v2raymik-clients`, the old mount list is folded into
+  `MOUNT_V2RAYMIK_DATA`, and the rebuilt rules carry the new comments.
+  `MikMode "uninstall"` removes both the new and the old names. If you
+  renamed the objects by hand (a custom `$MikVeth`, container name or
+  your own rules pointing at `mik-tunnel` / `mik-private`), update those
+  references to the `v2raymik-*` names after the re-import.
+
 ## 1.4.1 - 2026-12-12
 
 ### Added

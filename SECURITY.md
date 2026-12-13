@@ -25,7 +25,7 @@ subscription URL.
   by design; that is the documented 1.2.0 panel, not a bug. Set
   `MikAdminToken` on the router if you want one. If a LAN user switching your
   exit node is not acceptable for you, block the port in the forward chain.
-- `v2raymik.rsc` guards the panel's `dst-nat` with `src-address-list=mik-private`
+- `v2raymik.rsc` guards the panel's `dst-nat` with `src-address-list=v2raymik-private`
   (RFC1918 + link-local). If you forward the port to the WAN, that is your change.
 - Fail-closed: when the tunnel is down, marked traffic is dropped. That is
   the documented behaviour, not a bug.

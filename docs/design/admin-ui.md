@@ -132,7 +132,7 @@ a node's port is chosen by whoever runs the node, and a list the operator must
 edit before every new provider is a list that is always wrong — it failed
 silently (the engine redialed forever, the router logged nothing). Since
 1.3.0 the router filters the container's egress by destination class only
-(`mik-private` is refused), the panel has no `port_ok` field, and every
+(`v2raymik-private` is refused), the panel has no `port_ok` field, and every
 parseable row is testable. See § security for the trade.
 
 ## 9. What "connect" means, and what happens when it fails

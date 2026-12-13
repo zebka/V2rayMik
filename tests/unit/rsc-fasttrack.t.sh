@@ -33,11 +33,11 @@ assert_eq "$(has '/system script environment remove [find where name="MikFasttra
 # Strict forward chains that only allow WAN egress would drop LAN -> veth.
 assert_eq "$(has 'out-interface=$MikVeth')" "yes" "the accept matches the veth"
 assert_eq "$(has 'connection-state=new,established,related')" "yes" "the accept covers new and established flows"
-assert_eq "$(has 'comment="mik: forward to container"')" "yes" "the accept is named"
+assert_eq "$(has 'comment="v2raymik: forward to container"')" "yes" "the accept is named"
 assert_eq "$(has 'place-before=$firstFwdDrop')" "yes" "the accept sits above the first drop"
 
 # The accept exists in all/lan/list and is removed for manual and uninstall.
 manual_block=$(block '^# --- scope: manual ---' '^# --- FastTrack ---')
-assert_no_match "$manual_block" 'mik: forward to container' "manual adds no forward accept"
-count=$(grep -c 'mik: forward to container' "$rsc")
+assert_no_match "$manual_block" 'v2raymik: forward to container' "manual adds no forward accept"
+count=$(grep -c 'v2raymik: forward to container' "$rsc")
 [ "$count" -ge 3 ] || fail "the forward accept needs an add, a normalize removal and an uninstall removal (got $count mentions)"

@@ -15,7 +15,7 @@ What this project does about it:
 - The container subnet is **default deny** in the forward chain: it may
   reach any public destination (its transport is the product's whole job)
   and no private range — RFC1918, loopback and link-local are refused by
-  the fixed `mik-private` list. It may reach the LAN only with the explicit
+  the fixed `v2raymik-private` list. It may reach the LAN only with the explicit
   `MikAllowContainerToLan` opt-in.
 - The container gets no WAN-exposed ports. Nothing is forwarded to it.
 - No secrets live in the repository or the image, and the outbound file is the
@@ -40,7 +40,7 @@ What keeps that bounded to your LAN:
 
 - **One door, from private space only.** The container listens on `:8080`; the
   only exposure is the `dst-nat` in `router/v2raymik.rsc`, which requires the
-  source to be in the fixed `mik-private` address list (RFC1918 + link-local).
+  source to be in the fixed `v2raymik-private` address list (RFC1918 + link-local).
   That list needs no interface names and no per-router guessing: a source that
   is not private is refused. There is no WAN rule to forget to remove, and no
   login page to brute-force.
@@ -87,10 +87,10 @@ port**. Two rules decide everything it can reach:
 
 | Rule | Effect |
 | --- | --- |
-| accept `172.17.0.0/24 → !mik-private` | any public destination, any port |
+| accept `172.17.0.0/24 → !v2raymik-private` | any public destination, any port |
 | **drop** `172.17.0.0/24 → anything` | private space (RFC1918, loopback, link-local) |
 
-The `mik-private` list is fixed and typed into the script once — there is no
+The `v2raymik-private` list is fixed and typed into the script once — there is no
 `MikLanSubnet` to guess wrong, and it covers every private range rather than
 your one LAN. With `:global MikAllowContainerToLan true` the accept becomes
 unconditional and the drop rule is removed: the container can then reach the
@@ -110,7 +110,7 @@ It was removed in 1.3.0, and the reasons are worth keeping on record:
   operator chose to import. The operator is the trust boundary here.
 - **Ports do not contain the private networks.** What an open egress actually
   endangers is the LAN and router-adjacent space, and that is what
-  `mik-private` denies — the boundary the old allowlist only approximated.
+  `v2raymik-private` denies — the boundary the old allowlist only approximated.
 
 ### What the trade-off costs
 
@@ -160,10 +160,10 @@ the exact leak this project exists to prevent. It is also invisible in the
 mangle counters, because the connection stopped being looked at.
 
 The import therefore marks every tunnel-bound connection once
-(`connection-mark=mik-conn`, rule `mik: mark tunnel connections`) and, in
+(`connection-mark=v2raymik-conn`, rule `v2raymik: mark tunnel connections`) and, in
 scopes `all`, `lan` and `list`, changes RouterOS's own `defconf: fasttrack`
 rule to `connection-mark=no-mark`. Fasttrack then only takes connections that
-carry no mark — in `list` mode that means all non-`mik-clients` traffic keeps
+carry no mark — in `list` mode that means all non-`v2raymik-clients` traffic keeps
 fasttrack at full speed. The rule is RouterOS's, not this project's: the
 import saves its previous `connection-mark` and `src-address-list` once and
 uninstall puts them back (or unsets them when the saved value was empty). A

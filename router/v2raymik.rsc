@@ -24,10 +24,19 @@
 # detected; the LAN is the private address ranges; node ports belong to
 # whoever runs the node and are not filtered.
 #
+# Naming: every object this project creates carries the full project name.
+# Routing/mangle/NAT/filter comments are "v2raymik: ...", the routing table
+# is "v2raymik-tunnel", the address lists are "v2raymik-private" and
+# "v2raymik-clients", the connection mark is "v2raymik-conn", the mount list
+# is MOUNT_V2RAYMIK_DATA and the tmp dir is "v2raymik-tmp". The container
+# itself is $MikContainerName (default "v2raymik") and the veth defaults to
+# "veth-v2raymik". The short "mik:" names from ≤1.4.1 are still matched in
+# the migrate/uninstall sections below so an upgrade renames in place.
+#
 # If you upgrade from a 1.x install, run uninstall first, then install again:
 # the uninstall mode below also removes the objects the old 00–05 scripts made
 # (table `to-world`, routes `mik-world`/`mik-fallback`, "MSS clamp (router
-# output)", MOUNT_MIK_DATA).
+# output)", MOUNT_V2RAYMIK_DATA).
 
 # --- the knobs. everything else is derived. --------------------------------
 :global MikMode
@@ -96,7 +105,7 @@
     }
   }
 }
-:if ([:typeof $MikVeth] = "nothing") do={ :global MikVeth "veth-mik" }
+:if ([:typeof $MikVeth] = "nothing") do={ :global MikVeth "veth-v2raymik" }
 :if ([:typeof $MikSubnet] = "nothing") do={ :global MikSubnet "172.17.0.0/24" }
 :if ([:typeof $MikContainerIp] = "nothing") do={ :global MikContainerIp "172.17.0.2" }
 :if ([:typeof $MikGatewayIp] = "nothing") do={ :global MikGatewayIp "172.17.0.1" }
@@ -155,7 +164,7 @@
 #            existing install never changes on re-import).
 # "lan"    = all private LAN sources, no chain=output rules; port-53 DNS from
 #            the LAN is redirected into the tunnel for unpoisoned answers.
-# "list"   = only the sources in the user-editable mik-clients address-list,
+# "list"   = only the sources in the user-editable v2raymik-clients address-list,
 #            with the same DNS redirect; /ip dns is never touched.
 # "manual" = container, veth, table, NAT, isolation and the panel only. No
 #            mangle, no FastTrack change, no /ip dns change.
@@ -185,7 +194,7 @@
   :log warning "v2raymik: uninstalling"
   :local pfx ""
   :if ([:len $MikDisk] > 0) do={ :set pfx ($MikDisk . "/") }
-  :local tmpDir ($pfx . "tmp")
+  :local tmpDir ($pfx . "v2raymik-tmp")
   :local dataDir ($pfx . "v2raymik-data")
   :local rootDir ($pfx . $MikContainerName)
 
@@ -193,19 +202,19 @@
   # Remove only routes this project creates (by comment). Connected routes in
   # a fib table are recreated dynamically by the veth itself, so a blanket
   # "every route in the table" would try (and fail) to remove those too.
-  :foreach c in={"mik-world";"mik-fallback";"mik: connected to container";"mik: tunnel"} do={
+  :foreach c in={"mik-world";"mik-fallback";"v2raymik: connected to container";"v2raymik: tunnel";"mik: connected to container";"mik: tunnel"} do={
     :if ([:len [/ip route find where comment=$c]] > 0) do={
       /ip route remove [find where comment=$c]
     }
   }
-  :foreach t in={"mik-tunnel";"to-world"} do={
+  :foreach t in={"v2raymik-tunnel";"mik-tunnel";"to-world"} do={
     :if ([:len [/ip route find where routing-table=$t and dynamic=no]] = 0) do={
       :do { /routing table remove [find where name=$t] } on-error={ :log warning ("v2raymik: could not remove table " . $t . " yet; it is removed at the end") }
     }
   }
 
   # --- mangle ------------------------------------------------------------
-  :foreach c in={"mik: never mark the container";"mik: router to LAN";"mik: keep router-direct off the tunnel";"mik: MSS clamp";"mik: MSS clamp back";"mik: MSS clamp (router output)";"World -> mik (LAN)";"World -> mik (router)";"World -> tunnel";"World -> tunnel (router)";"mik: mark tunnel connections";"mik: no tunnel for LAN/mDNS";"mik: dns to tunnel (mark udp)";"mik: dns to tunnel (mark tcp)";"mik: dns to tunnel (route udp)";"mik: dns to tunnel (route tcp)"} do={
+  :foreach c in={"v2raymik: never mark the container";"v2raymik: router to LAN";"v2raymik: keep router-direct off the tunnel";"v2raymik: MSS clamp";"v2raymik: MSS clamp back";"v2raymik: MSS clamp (router output)";"World -> mik (LAN)";"World -> mik (router)";"v2raymik: forward to tunnel";"v2raymik: forward to tunnel (router)";"World -> tunnel";"World -> tunnel (router)";"v2raymik: mark tunnel connections";"v2raymik: no tunnel for LAN/mDNS";"v2raymik: dns to tunnel (mark udp)";"v2raymik: dns to tunnel (mark tcp)";"v2raymik: dns to tunnel (route udp)";"v2raymik: dns to tunnel (route tcp)";"mik: never mark the container";"mik: router to LAN";"mik: keep router-direct off the tunnel";"mik: MSS clamp";"mik: MSS clamp back";"mik: MSS clamp (router output)";"mik: mark tunnel connections";"mik: no tunnel for LAN/mDNS";"mik: dns to tunnel (mark udp)";"mik: dns to tunnel (mark tcp)";"mik: dns to tunnel (route udp)";"mik: dns to tunnel (route tcp)"} do={
     :if ([:len [/ip firewall mangle find where comment=$c]] > 0) do={
       /ip firewall mangle remove [find where comment=$c]
     }
@@ -220,7 +229,7 @@
   }
 
   # --- firewall filter ---------------------------------------------------
-  :foreach c in={"mik: container tcp transport";"mik: container udp transport";"mik: container tcp transport (extra)";"mik: container udp transport (extra)";"mik: container to LAN (opt-in)";"mik: container default deny";"mik: container replies (established)";"mik: container egress";"mik: forward to container"} do={
+  :foreach c in={"v2raymik: container tcp transport";"v2raymik: container udp transport";"v2raymik: container tcp transport (extra)";"v2raymik: container udp transport (extra)";"v2raymik: container to LAN (opt-in)";"v2raymik: container default deny";"v2raymik: container replies (established)";"v2raymik: container egress";"v2raymik: forward to container";"mik: container tcp transport";"mik: container udp transport";"mik: container tcp transport (extra)";"mik: container udp transport (extra)";"mik: container to LAN (opt-in)";"mik: container default deny";"mik: container replies (established)";"mik: container egress";"mik: forward to container"} do={
     :if ([:len [/ip firewall filter find where comment=$c]] > 0) do={
       /ip firewall filter remove [find where comment=$c]
     }
@@ -257,22 +266,34 @@
   }
 
   # --- private address list (the LAN boundary since 1.3.0) ------------------
-  :if ([:len [/ip firewall address-list find where comment="mik: private"]] > 0) do={
-    /ip firewall address-list remove [find where comment="mik: private"]
+  # Both the current name and the pre-1.4.2 one are removed, so an uninstall
+  # never leaves the boundary list behind whichever version installed it.
+  :foreach c in={"v2raymik: private";"mik: private"} do={
+    :if ([:len [/ip firewall address-list find where comment=$c]] > 0) do={
+      /ip firewall address-list remove [find where comment=$c]
+    }
+  }
+  :if ([:len [/ip firewall address-list find where list="mik-private"]] > 0) do={
+    /ip firewall address-list remove [find where list="mik-private"]
   }
   # The client list belongs to the user as well: remove only the entries this
   # import put there. An entry edited in Winbox keeps its own (empty) comment
   # and is left in place, with a warning.
-  :local userClients [:len [/ip firewall address-list find where list="mik-clients" and comment!="mik: client"]]
-  :if ([:len [/ip firewall address-list find where comment="mik: client"]] > 0) do={
-    /ip firewall address-list remove [find where comment="mik: client"]
+  :local userClients ([:len [/ip firewall address-list find where list="v2raymik-clients" and comment!="v2raymik: client" and comment!="mik: client"]] + [:len [/ip firewall address-list find where list="mik-clients" and comment!="mik: client"]])
+  :foreach c in={"v2raymik: client";"mik: client"} do={
+    :if ([:len [/ip firewall address-list find where comment=$c]] > 0) do={
+      /ip firewall address-list remove [find where comment=$c]
+    }
+  }
+  :if ([:len [/ip firewall address-list find where list="mik-clients"]] > 0) do={
+    /ip firewall address-list remove [find where list="mik-clients"]
   }
   :if ($userClients > 0) do={
-    :log warning ("v2raymik: kept " . $userClients . " user-defined mik-clients entries; remove them by hand if you want them gone")
+    :log warning ("v2raymik: kept " . $userClients . " user-defined v2raymik-clients entries; remove them by hand if you want them gone")
   }
 
   # --- NAT and the admin page ---------------------------------------------
-  :foreach c in={"mik: masquerade to container";"mik: admin ui";"mik: LAN to container";"mik: router to container masq";"mik: container egress";"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)"} do={
+  :foreach c in={"v2raymik: masquerade to container";"v2raymik: admin ui";"v2raymik: LAN to container";"v2raymik: router to container masq";"v2raymik: container egress";"v2raymik: dns to tunnel (udp)";"v2raymik: dns to tunnel (tcp)";"mik: masquerade to container";"mik: admin ui";"mik: LAN to container";"mik: router to container masq";"mik: container egress";"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)"} do={
     :if ([:len [/ip firewall nat find where comment=$c]] > 0) do={
       /ip firewall nat remove [find where comment=$c]
     }
@@ -304,8 +325,10 @@
   }
   # --- files and folders the install created --------------------------------
   # The image store (root-dir), the tmp dir and the data dir. The data dir holds
-  # the subscription and the chosen node, so uninstall deletes them too.
-  :foreach p in={$rootDir;$dataDir;$tmpDir} do={
+  # the subscription and the chosen node, so uninstall deletes them too. The
+  # pre-1.4.2 tmp dir name is removed as well.
+  :local legacyTmpDir ($pfx . "tmp")
+  :foreach p in={$rootDir;$dataDir;$tmpDir;$legacyTmpDir} do={
     :for i from=1 to=20 do={
       :if ([:len [/file find where name=$p]] > 0) do={
         :do { /file remove [find where name=$p] } on-error={ :delay 1s }
@@ -315,8 +338,10 @@
   :if ([:len [/container envs find where list=$MikContainerName]] > 0) do={
     /container envs remove [find where list=$MikContainerName]
   }
-  :if ([:len [/container mounts find where list="MOUNT_MIK_DATA"]] > 0) do={
-    /container mounts remove [find where list="MOUNT_MIK_DATA"]
+  :foreach m in={"MOUNT_V2RAYMIK_DATA";"MOUNT_MIK_DATA"} do={
+    :if ([:len [/container mounts find where list=$m]] > 0) do={
+      /container mounts remove [find where list=$m]
+    }
   }
 
   # --- veth and legacy bridge -----------------------------------------------
@@ -352,7 +377,7 @@
   }
 
   # now that the veth is gone, the fib tables have no routes left either
-  :foreach t in={"mik-tunnel";"to-world"} do={
+  :foreach t in={"v2raymik-tunnel";"mik-tunnel";"to-world"} do={
     :if ([:len [/routing table find where name=$t]] > 0) do={
       :do { /routing table remove [find where name=$t] } on-error={}
     }
@@ -387,7 +412,7 @@
 # path below is then built without a prefix.
 :local pfx ""
 :if ([:len $MikDisk] > 0) do={ :set pfx ($MikDisk . "/") }
-:local tmpDir ($pfx . "tmp")
+:local tmpDir ($pfx . "v2raymik-tmp")
 :local dataDir ($pfx . "v2raymik-data")
 :local rootDir ($pfx . $MikContainerName)
 
@@ -396,37 +421,71 @@
 # before adding back only what the current scope needs. Objects that are common
 # to all four scopes (container, veth, NAT, isolation, table, routes) are left
 # alone here — re-importing keeps the running container and the chosen node.
-:foreach c in={"mik: never mark the container";"mik: router to LAN";"mik: keep router-direct off the tunnel";"mik: MSS clamp";"mik: MSS clamp back";"mik: MSS clamp (router output)";"World -> mik (LAN)";"World -> mik (router)";"World -> tunnel";"World -> tunnel (router)";"mik: mark tunnel connections";"mik: no tunnel for LAN/mDNS";"mik: dns to tunnel (mark udp)";"mik: dns to tunnel (mark tcp)";"mik: dns to tunnel (route udp)";"mik: dns to tunnel (route tcp)"} do={
+#
+# Renamed in 1.4.2: every object this project creates now carries the full
+# project name (comments are "v2raymik: ...", the table and lists are
+# "v2raymik-*", the connection mark is "v2raymik-conn", the mount list is
+# MOUNT_V2RAYMIK_DATA, the tmp dir is v2raymik-tmp). The old names are removed
+# here too, so a re-import migrates an existing install in place and never
+# leaves a duplicate rule behind.
+:foreach c in={"v2raymik: never mark the container";"v2raymik: router to LAN";"v2raymik: keep router-direct off the tunnel";"v2raymik: MSS clamp";"v2raymik: MSS clamp back";"v2raymik: MSS clamp (router output)";"World -> mik (LAN)";"World -> mik (router)";"v2raymik: forward to tunnel";"v2raymik: forward to tunnel (router)";"World -> tunnel";"World -> tunnel (router)";"v2raymik: mark tunnel connections";"v2raymik: no tunnel for LAN/mDNS";"v2raymik: dns to tunnel (mark udp)";"v2raymik: dns to tunnel (mark tcp)";"v2raymik: dns to tunnel (route udp)";"v2raymik: dns to tunnel (route tcp)";"mik: never mark the container";"mik: router to LAN";"mik: keep router-direct off the tunnel";"mik: MSS clamp";"mik: MSS clamp back";"mik: MSS clamp (router output)";"mik: mark tunnel connections";"mik: no tunnel for LAN/mDNS";"mik: dns to tunnel (mark udp)";"mik: dns to tunnel (mark tcp)";"mik: dns to tunnel (route udp)";"mik: dns to tunnel (route tcp)"} do={
   :if ([:len [/ip firewall mangle find where comment=$c]] > 0) do={
     /ip firewall mangle remove [find where comment=$c]
   }
 }
-:foreach c in={"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)"} do={
+:foreach c in={"v2raymik: dns to tunnel (udp)";"v2raymik: dns to tunnel (tcp)";"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)"} do={
   :if ([:len [/ip firewall nat find where comment=$c]] > 0) do={
     /ip firewall nat remove [find where comment=$c]
   }
 }
-:if ([:len [/ip firewall filter find where comment="mik: forward to container"]] > 0) do={
-  /ip firewall filter remove [find where comment="mik: forward to container"]
+:foreach c in={"v2raymik: forward to container";"mik: forward to container"} do={
+  :if ([:len [/ip firewall filter find where comment=$c]] > 0) do={
+    /ip firewall filter remove [find where comment=$c]
+  }
 }
-# Remove only the entries this import created in mik-clients; a user's own
-# entries (no "mik: client" comment) survive a switch away from "list".
-:if ([:len [/ip firewall address-list find where comment="mik: client"]] > 0) do={
-  /ip firewall address-list remove [find where comment="mik: client"]
+# Remove only the entries this import created in v2raymik-clients; a user's own
+# entries (no "v2raymik: client" comment) survive a switch away from "list".
+# The old "mik: client" tag is removed too, so entries from a pre-1.4.2
+# install do not linger next to the new ones.
+:foreach c in={"v2raymik: client";"mik: client"} do={
+  :if ([:len [/ip firewall address-list find where comment=$c]] > 0) do={
+    /ip firewall address-list remove [find where comment=$c]
+  }
 }
 
 # --- the private ranges -------------------------------------------------------
 # One fixed list stands for "the LAN" everywhere below: nothing about your
 # network has to be guessed or typed in. Router-originated traffic to these
 # ranges bypasses the tunnel, the container is kept out of them, and the panel
-# answers only to a source in them.
+# answers only to a source in them. An existing "mik-private" list (pre-1.4.2)
+# is folded into this one and then dropped, so the guard rules that point at
+# it keep matching the same ranges after the rename.
 :foreach a in={"127.0.0.0/8";"10.0.0.0/8";"172.16.0.0/12";"192.168.0.0/16";"169.254.0.0/16"} do={
-  :if ([:len [/ip firewall address-list find where list="mik-private" and address=$a]] = 0) do={
-    /ip firewall address-list add list="mik-private" address=$a comment="mik: private"
+  :if ([:len [/ip firewall address-list find where list="v2raymik-private" and address=$a]] = 0) do={
+    /ip firewall address-list add list="v2raymik-private" address=$a comment="v2raymik: private"
   }
+}
+:if ([:len [/ip firewall address-list find where list="mik-private"]] > 0) do={
+  /ip firewall address-list remove [find where list="mik-private"]
+}
+# The same fold for the user-editable client list: entries a user added in
+# Winbox (no "v2raymik: client" / "mik: client" comment of ours) move into
+# v2raymik-clients so list mode keeps tunneling them after the rename.
+:if ([:len [/ip firewall address-list find where list="mik-clients" and comment!="mik: client"]] > 0) do={
+  :foreach e in=[/ip firewall address-list find where list="mik-clients" and comment!="mik: client"] do={
+    :local addr [/ip firewall address-list get $e address]
+    :do { /ip firewall address-list add list="v2raymik-clients" address=$addr } on-error={}
+  }
+}
+:if ([:len [/ip firewall address-list find where list="mik-clients"]] > 0) do={
+  /ip firewall address-list remove [find where list="mik-clients"]
 }
 
 # --- storage ---------------------------------------------------------------
+:local oldTmpDir ($pfx . "tmp")
+:if ([:len $oldTmpDir] > 0 and $oldTmpDir != $tmpDir and [:len [/file find where name=$oldTmpDir]] > 0) do={
+  :do { /file remove [find where name=$oldTmpDir] } on-error={ :log warning "v2raymik: could not remove the old tmp dir; remove it by hand if it stays" }
+}
 :if ([:len [/file find where name=$tmpDir]] = 0) do={
   /file add name=$tmpDir type=directory
 }
@@ -437,17 +496,26 @@
 :if ([:len [/file find where name=$dataDir]] = 0) do={
   /file add name=$dataDir type=directory
 }
-:if ([:len [/container mounts find where list="MOUNT_MIK_DATA"]] = 0) do={
-  /container mounts add list=MOUNT_MIK_DATA src=$dataDir dst=/data
+:if ([:len [/container mounts find where list="MOUNT_V2RAYMIK_DATA"]] = 0) do={
+  /container mounts add list=MOUNT_V2RAYMIK_DATA src=$dataDir dst=/data
 } else={
   # A mount name can change between imports (disk re-enumerated after a
   # reboot, or MikDisk corrected after a failed first import). The stale src
   # then points at a path that no longer resolves and the container fails to
   # prepare its root dir, so repoint the mount at the current data dir.
-  :local mountSrc [/container mounts get [find where list="MOUNT_MIK_DATA" and dst="/data"] src]
+  :local mountSrc [/container mounts get [find where list="MOUNT_V2RAYMIK_DATA" and dst="/data"] src]
   :if ($mountSrc != $dataDir) do={
-    :do { /container mounts set [find where list="MOUNT_MIK_DATA" and dst="/data"] src=$dataDir } on-error={}
+    :do { /container mounts set [find where list="MOUNT_V2RAYMIK_DATA" and dst="/data"] src=$dataDir } on-error={}
   }
+}
+# Pre-1.4.2 installs name the mount list MOUNT_MIK_DATA. Fold it into the new
+# list name and drop the old one, so the container keeps its /data mount.
+:if ([:len [/container mounts find where list="MOUNT_MIK_DATA" and dst="/data"]] > 0) do={
+  :local oldMountSrc [/container mounts get [find where list="MOUNT_MIK_DATA" and dst="/data"] src]
+  :if ([:len [/container mounts find where list="MOUNT_V2RAYMIK_DATA" and dst="/data"]] = 0) do={
+    :do { /container mounts add list=MOUNT_V2RAYMIK_DATA src=$oldMountSrc dst=/data } on-error={}
+  }
+  :do { /container mounts remove [find where list="MOUNT_MIK_DATA" and dst="/data"] } on-error={}
 }
 
 # --- veth -------------------------------------------------------------------
@@ -456,10 +524,14 @@
 # container but never delivered a packet to it. Direct on the veth, it works.
 :if ([:len [/interface veth find where name=$MikVeth]] = 0) do={
   /interface veth add name=$MikVeth address=($MikContainerIp . "/24") \
-    gateway=$MikGatewayIp comment="mik gateway"
+    gateway=$MikGatewayIp comment="v2raymik: gateway"
+} else={
+  :do { /interface veth set [find where name=$MikVeth] comment="v2raymik: gateway" } on-error={}
 }
 :if ([:len [/ip address find where interface=$MikVeth and address=($MikGatewayIp . "/24")]] = 0) do={
-  /ip address add address=($MikGatewayIp . "/24") interface=$MikVeth comment="mik gateway"
+  /ip address add address=($MikGatewayIp . "/24") interface=$MikVeth comment="v2raymik: gateway"
+} else={
+  :do { /ip address set [find where interface=$MikVeth and address=($MikGatewayIp . "/24")] comment="v2raymik: gateway" } on-error={}
 }
 
 # --- container environment ---------------------------------------------------
@@ -537,7 +609,7 @@
     /container add name=$MikContainerName file=$MikImageFile interface=$MikVeth \
       root-dir=$rootDir dns=1.1.1.1 \
       envlist=$MikContainerName start-on-boot=yes restart-policy=always \
-      check-certificate=$MikCheckCertificate mountlists=MOUNT_MIK_DATA \
+      check-certificate=$MikCheckCertificate mountlists=MOUNT_V2RAYMIK_DATA \
       memory-high=$MikMemoryHigh logging=yes
     :set fresh true
   }
@@ -546,7 +618,7 @@
     /container add name=$MikContainerName remote-image=$MikImage interface=$MikVeth \
       root-dir=$rootDir dns=1.1.1.1 \
       envlist=$MikContainerName start-on-boot=yes restart-policy=always \
-      check-certificate=$MikCheckCertificate mountlists=MOUNT_MIK_DATA \
+      check-certificate=$MikCheckCertificate mountlists=MOUNT_V2RAYMIK_DATA \
       memory-high=$MikMemoryHigh logging=yes
     :set fresh true
   }
@@ -611,7 +683,7 @@
       /container add name=$MikContainerName remote-image=$MikImageFallback interface=$MikVeth \
         root-dir=$rootDir dns=1.1.1.1 \
         envlist=$MikContainerName start-on-boot=yes restart-policy=always \
-        check-certificate=no mountlists=MOUNT_MIK_DATA \
+        check-certificate=no mountlists=MOUNT_V2RAYMIK_DATA \
         memory-high=$MikMemoryHigh logging=yes
       :for i from=1 to=60 do={
         :if ($started = false) do={
@@ -659,17 +731,36 @@
 # makes the tunnel's gateway reachable inside it; the default route is
 # fail-closed (no ISP fallback). Which packets get marked is decided by
 # $MikScope in the blocks below. Common plumbing is installed in every mode.
-:local tableName "mik-tunnel"
+#
+# Pre-1.4.2 installs called the table "mik-tunnel" and tagged its routes
+# "mik: ...". Migrate in place: create the new table, move the two static
+# routes onto it (the connected route is recreated by the veth itself), then
+# drop the old table. The mangle rules are rebuilt by the normalize step
+# above, so nothing keeps pointing at the old table.
+:local tableName "v2raymik-tunnel"
 :if ([:len [/routing table find where name=$tableName]] = 0) do={
   /routing table add name=$tableName fib
 }
-:if ([:len [/ip route find where comment="mik: connected to container"]] = 0) do={
-  /ip route add dst-address=$MikSubnet gateway=$MikVeth routing-table=$tableName \
-    comment="mik: connected to container"
+:if ([:len [/ip route find where comment="mik: tunnel" and routing-table="mik-tunnel"]] > 0) do={
+  :do { /ip route add dst-address=0.0.0.0/0 gateway=$MikContainerIp routing-table=$tableName distance=1 comment="v2raymik: tunnel" } on-error={}
+  :do { /ip route remove [find where comment="mik: tunnel" and dst-address=0.0.0.0/0] } on-error={}
 }
-:if ([:len [/ip route find where comment="mik: tunnel" and routing-table=$tableName]] = 0) do={
+:if ([:len [/ip route find where comment="mik: connected to container" and routing-table="mik-tunnel"]] > 0) do={
+  :do { /ip route add dst-address=$MikSubnet gateway=$MikVeth routing-table=$tableName comment="v2raymik: connected to container" } on-error={}
+  :do { /ip route remove [find where comment="mik: connected to container" and routing-table="mik-tunnel"] } on-error={}
+}
+:if ([:len [/ip route find where routing-table="mik-tunnel" and dynamic=no]] = 0 and [:len [/routing table find where name="mik-tunnel"]] > 0) do={
+  :do { /routing table remove [find where name="mik-tunnel"] } on-error={}
+}
+:if ([:len [/ip route find where comment="v2raymik: connected to container"]] = 0) do={
+  /ip route add dst-address=$MikSubnet gateway=$MikVeth routing-table=$tableName \
+    comment="v2raymik: connected to container"
+} else={
+  :do { /ip route set [find where comment="v2raymik: connected to container" and routing-table=$tableName] gateway=$MikVeth routing-table=$tableName } on-error={}
+}
+:if ([:len [/ip route find where comment="v2raymik: tunnel" and routing-table=$tableName]] = 0) do={
   /ip route add dst-address=0.0.0.0/0 gateway=$MikContainerIp routing-table=$tableName \
-    distance=1 comment="mik: tunnel"
+    distance=1 comment="v2raymik: tunnel"
 }
 
 # The first prerouting mark-routing rule — operator-owned or ours. Declared
@@ -682,31 +773,31 @@
 # on the LAN, and TCP through the tunnel needs the MSS clamp. "manual" installs
 # no mangle rules at all; the operator writes these if wanted.
 :if ($MikScope != "manual") do={
-  :if ([:len [/ip firewall mangle find where comment="mik: never mark the container"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: never mark the container"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
       /ip firewall mangle add chain=prerouting src-address=$MikSubnet action=accept \
-        comment="mik: never mark the container" place-before=$firstMark
+        comment="v2raymik: never mark the container" place-before=$firstMark
     } else={
       /ip firewall mangle add chain=prerouting src-address=$MikSubnet action=accept \
-        comment="mik: never mark the container"
+        comment="v2raymik: never mark the container"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: no tunnel for LAN/mDNS"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: no tunnel for LAN/mDNS"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
       /ip firewall mangle add chain=prerouting dst-address=224.0.0.0/4 action=accept \
-        comment="mik: no tunnel for LAN/mDNS" place-before=$firstMark
+        comment="v2raymik: no tunnel for LAN/mDNS" place-before=$firstMark
     } else={
       /ip firewall mangle add chain=prerouting dst-address=224.0.0.0/4 action=accept \
-        comment="mik: no tunnel for LAN/mDNS"
+        comment="v2raymik: no tunnel for LAN/mDNS"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: MSS clamp"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: MSS clamp"]] = 0) do={
     /ip firewall mangle add chain=forward protocol=tcp tcp-flags=syn action=change-mss \
-      new-mss=1360 tcp-mss=1361-65535 out-interface=$MikVeth comment="mik: MSS clamp"
+      new-mss=1360 tcp-mss=1361-65535 out-interface=$MikVeth comment="v2raymik: MSS clamp"
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: MSS clamp back"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: MSS clamp back"]] = 0) do={
     /ip firewall mangle add chain=forward protocol=tcp tcp-flags=syn action=change-mss \
-      new-mss=1360 tcp-mss=1361-65535 in-interface=$MikVeth comment="mik: MSS clamp back"
+      new-mss=1360 tcp-mss=1361-65535 in-interface=$MikVeth comment="v2raymik: MSS clamp back"
   }
 }
 
@@ -714,46 +805,46 @@
 # Full tunnel: every non-local, non-private destination from any LAN source and
 # from the router itself. This is the 1.3.x behaviour and the default.
 :if ($MikScope = "all") do={
-  :if ([:len [/ip firewall mangle find where comment="mik: mark tunnel connections"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: mark tunnel connections"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections" place-before=$firstMark
+      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections"
+      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections"
     }
   }
-  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="World -> tunnel"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="v2raymik: forward to tunnel"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel" place-before=$firstMark
+        comment="v2raymik: forward to tunnel" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel"
+        comment="v2raymik: forward to tunnel"
     }
   }
   :local firstOutMark [:pick [/ip firewall mangle find where chain=output and action=mark-routing] 0]
-  :if ([:len [/ip firewall mangle find where comment="mik: router to LAN"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: router to LAN"]] = 0) do={
     :if ([:len $firstOutMark] > 0) do={
-      /ip firewall mangle add chain=output dst-address-list=mik-private action=accept \
-        comment="mik: router to LAN" place-before=$firstOutMark
+      /ip firewall mangle add chain=output dst-address-list=v2raymik-private action=accept \
+        comment="v2raymik: router to LAN" place-before=$firstOutMark
     } else={
-      /ip firewall mangle add chain=output dst-address-list=mik-private action=accept \
-        comment="mik: router to LAN"
+      /ip firewall mangle add chain=output dst-address-list=v2raymik-private action=accept \
+        comment="v2raymik: router to LAN"
     }
   }
-  :if ([:len [/ip firewall mangle find where chain=output and action=mark-routing and comment="World -> tunnel (router)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where chain=output and action=mark-routing and comment="v2raymik: forward to tunnel (router)"]] = 0) do={
     /ip firewall mangle add chain=output dst-address-type=!local \
       action=mark-routing new-routing-mark=$tableName passthrough=no \
-      comment="World -> tunnel (router)"
+      comment="v2raymik: forward to tunnel (router)"
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: MSS clamp (router output)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: MSS clamp (router output)"]] = 0) do={
     /ip firewall mangle add chain=output protocol=tcp tcp-flags=syn action=change-mss \
-      new-mss=1360 tcp-mss=1361-65535 comment="mik: MSS clamp (router output)"
+      new-mss=1360 tcp-mss=1361-65535 comment="v2raymik: MSS clamp (router output)"
   }
 }
 
@@ -763,103 +854,103 @@
 # router by a LAN client is redirected into the tunnel so the answer cannot be
 # poisoned; in-interface=("!" . veth) keeps the container's own DNS out of it.
 :if ($MikScope = "lan") do={
-  :if ([:len [/ip firewall mangle find where comment="mik: mark tunnel connections"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: mark tunnel connections"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections" place-before=$firstMark
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections"
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections"
     }
   }
-  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="World -> tunnel"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="v2raymik: forward to tunnel"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel" place-before=$firstMark
+        comment="v2raymik: forward to tunnel" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel"
+        comment="v2raymik: forward to tunnel"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (mark udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (mark udp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
         dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark udp)" place-before=$firstMark
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark udp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
         dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark udp)"
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark udp)"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (mark tcp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (mark tcp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
         dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark tcp)" place-before=$firstMark
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark tcp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
         dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark tcp)"
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark tcp)"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (route udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (route udp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route udp)" place-before=$firstMark
-    } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
         dst-address-type=local protocol=udp dst-port=53 \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route udp)"
-    }
-  }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (route tcp)"]] = 0) do={
-    :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route tcp)" place-before=$firstMark
+        comment="v2raymik: dns to tunnel (route udp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-private \
-        dst-address-type=local protocol=tcp dst-port=53 \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=local protocol=udp dst-port=53 \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route tcp)"
+        comment="v2raymik: dns to tunnel (route udp)"
     }
   }
-  :if ([:len [/ip firewall nat find where comment="mik: dns to tunnel (udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (route tcp)"]] = 0) do={
+    :if ([:len $firstMark] > 0) do={
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=local protocol=tcp dst-port=53 \
+        action=mark-routing new-routing-mark=$tableName passthrough=no \
+        comment="v2raymik: dns to tunnel (route tcp)" place-before=$firstMark
+    } else={
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-private \
+        dst-address-type=local protocol=tcp dst-port=53 \
+        action=mark-routing new-routing-mark=$tableName passthrough=no \
+        comment="v2raymik: dns to tunnel (route tcp)"
+    }
+  }
+  :if ([:len [/ip firewall nat find where comment="v2raymik: dns to tunnel (udp)"]] = 0) do={
     /ip firewall nat add chain=dstnat action=dst-nat protocol=udp dst-port=53 \
-      src-address-list=mik-private dst-address-type=local in-interface=("!" . $MikVeth) \
-      to-addresses=1.1.1.1 to-ports=53 comment="mik: dns to tunnel (udp)"
+      src-address-list=v2raymik-private dst-address-type=local in-interface=("!" . $MikVeth) \
+      to-addresses=1.1.1.1 to-ports=53 comment="v2raymik: dns to tunnel (udp)"
   }
-  :if ([:len [/ip firewall nat find where comment="mik: dns to tunnel (tcp)"]] = 0) do={
+  :if ([:len [/ip firewall nat find where comment="v2raymik: dns to tunnel (tcp)"]] = 0) do={
     /ip firewall nat add chain=dstnat action=dst-nat protocol=tcp dst-port=53 \
-      src-address-list=mik-private dst-address-type=local in-interface=("!" . $MikVeth) \
-      to-addresses=1.1.1.1 to-ports=53 comment="mik: dns to tunnel (tcp)"
+      src-address-list=v2raymik-private dst-address-type=local in-interface=("!" . $MikVeth) \
+      to-addresses=1.1.1.1 to-ports=53 comment="v2raymik: dns to tunnel (tcp)"
   }
 }
 
 # --- scope: list --------------------------------------------------------------
-# Only the addresses in mik-clients. The import owns the entries it tagged
-# "mik: client" and rewrites them from MikSrcAddress on every import; entries a
+# Only the addresses in v2raymik-clients. The import owns the entries it tagged
+# "v2raymik: client" and rewrites them from MikSrcAddress on every import; entries a
 # user adds in Winbox without that comment are never removed.
 :if ($MikScope = "list") do={
   # :foreach over a string is not iteration in RouterOS: a single IP or a
-  # comma-separated string stays one element and mik-clients would be empty.
+  # comma-separated string stays one element and v2raymik-clients would be empty.
   # Convert both accepted forms to an array before the loop below.
   :if ([:typeof $MikSrcAddress] = "str") do={
     :set MikSrcAddress [:toarray $MikSrcAddress]
@@ -878,98 +969,98 @@
       :set addr [:pick $addr 0 ([:len $addr] - 1)]
     }
     :if ([:len $addr] > 0) do={
-      :if ([:len [/ip firewall address-list find where list="mik-clients" and address=$addr and comment="mik: client"]] = 0) do={
-        /ip firewall address-list add list="mik-clients" address=$addr comment="mik: client"
+      :if ([:len [/ip firewall address-list find where list="v2raymik-clients" and address=$addr and comment="v2raymik: client"]] = 0) do={
+        /ip firewall address-list add list="v2raymik-clients" address=$addr comment="v2raymik: client"
       }
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: mark tunnel connections"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: mark tunnel connections"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections" place-before=$firstMark
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=!local dst-address-list=!mik-private \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: mark tunnel connections"
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: mark tunnel connections"
     }
   }
-  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="World -> tunnel"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where chain=prerouting and action=mark-routing and comment="v2raymik: forward to tunnel"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel" place-before=$firstMark
+        comment="v2raymik: forward to tunnel" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=!local dst-address-list=!mik-private \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=!local dst-address-list=!v2raymik-private \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="World -> tunnel"
+        comment="v2raymik: forward to tunnel"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (mark udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (mark udp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
         dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark udp)" place-before=$firstMark
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark udp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
         dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark udp)"
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark udp)"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (mark tcp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (mark tcp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
         dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark tcp)" place-before=$firstMark
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark tcp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
         dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-connection new-connection-mark=mik-conn passthrough=yes \
-        comment="mik: dns to tunnel (mark tcp)"
+        action=mark-connection new-connection-mark=v2raymik-conn passthrough=yes \
+        comment="v2raymik: dns to tunnel (mark tcp)"
     }
   }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (route udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (route udp)"]] = 0) do={
     :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=local protocol=udp dst-port=53 \
-        action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route udp)" place-before=$firstMark
-    } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
         dst-address-type=local protocol=udp dst-port=53 \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route udp)"
-    }
-  }
-  :if ([:len [/ip firewall mangle find where comment="mik: dns to tunnel (route tcp)"]] = 0) do={
-    :if ([:len $firstMark] > 0) do={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=local protocol=tcp dst-port=53 \
-        action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route tcp)" place-before=$firstMark
+        comment="v2raymik: dns to tunnel (route udp)" place-before=$firstMark
     } else={
-      /ip firewall mangle add chain=prerouting src-address-list=mik-clients \
-        dst-address-type=local protocol=tcp dst-port=53 \
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=local protocol=udp dst-port=53 \
         action=mark-routing new-routing-mark=$tableName passthrough=no \
-        comment="mik: dns to tunnel (route tcp)"
+        comment="v2raymik: dns to tunnel (route udp)"
     }
   }
-  :if ([:len [/ip firewall nat find where comment="mik: dns to tunnel (udp)"]] = 0) do={
+  :if ([:len [/ip firewall mangle find where comment="v2raymik: dns to tunnel (route tcp)"]] = 0) do={
+    :if ([:len $firstMark] > 0) do={
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=local protocol=tcp dst-port=53 \
+        action=mark-routing new-routing-mark=$tableName passthrough=no \
+        comment="v2raymik: dns to tunnel (route tcp)" place-before=$firstMark
+    } else={
+      /ip firewall mangle add chain=prerouting src-address-list=v2raymik-clients \
+        dst-address-type=local protocol=tcp dst-port=53 \
+        action=mark-routing new-routing-mark=$tableName passthrough=no \
+        comment="v2raymik: dns to tunnel (route tcp)"
+    }
+  }
+  :if ([:len [/ip firewall nat find where comment="v2raymik: dns to tunnel (udp)"]] = 0) do={
     /ip firewall nat add chain=dstnat action=dst-nat protocol=udp dst-port=53 \
-      src-address-list=mik-clients dst-address-type=local in-interface=("!" . $MikVeth) \
-      to-addresses=1.1.1.1 to-ports=53 comment="mik: dns to tunnel (udp)"
+      src-address-list=v2raymik-clients dst-address-type=local in-interface=("!" . $MikVeth) \
+      to-addresses=1.1.1.1 to-ports=53 comment="v2raymik: dns to tunnel (udp)"
   }
-  :if ([:len [/ip firewall nat find where comment="mik: dns to tunnel (tcp)"]] = 0) do={
+  :if ([:len [/ip firewall nat find where comment="v2raymik: dns to tunnel (tcp)"]] = 0) do={
     /ip firewall nat add chain=dstnat action=dst-nat protocol=tcp dst-port=53 \
-      src-address-list=mik-clients dst-address-type=local in-interface=("!" . $MikVeth) \
-      to-addresses=1.1.1.1 to-ports=53 comment="mik: dns to tunnel (tcp)"
+      src-address-list=v2raymik-clients dst-address-type=local in-interface=("!" . $MikVeth) \
+      to-addresses=1.1.1.1 to-ports=53 comment="v2raymik: dns to tunnel (tcp)"
   }
 }
 
@@ -1019,11 +1110,11 @@
 # runs the node and are never known in advance, so filtering by port only broke
 # real configs silently (the engine redialed forever and nothing was logged).
 # The container may reach any public destination; the private ranges in the
-# fixed mik-private list stay closed — they are what MikLanSubnet used to guess.
+# fixed v2raymik-private list stay closed — they are what MikLanSubnet used to guess.
 # MikAllowContainerToLan=true widens the accept to those ranges as well.
 
 # --- migration: the ≤1.2.x port rules are gone --------------------------------
-:foreach c in={"mik: container tcp transport";"mik: container udp transport";"mik: container tcp transport (extra)";"mik: container udp transport (extra)";"mik: container to LAN (opt-in)"} do={
+:foreach c in={"v2raymik: container tcp transport";"v2raymik: container udp transport";"v2raymik: container tcp transport (extra)";"v2raymik: container udp transport (extra)";"v2raymik: container to LAN (opt-in)"} do={
   :if ([:len [/ip firewall filter find where comment=$c]] > 0) do={
     /ip firewall filter remove [find where comment=$c]
   }
@@ -1033,7 +1124,7 @@
 # A LAN client that reaches the panel (or any future published service) needs
 # the replies back. Devices with a stock "accept established" in the forward
 # chain already allow them; stripped-down configs do not, and then the
-# container's SYN-ACK hits "mik: container default deny" and the panel is
+# container's SYN-ACK hits "v2raymik: container default deny" and the panel is
 # unreachable. Connection-state accepts only here, so a fresh container still
 # cannot reach out to the LAN.
 :local firstFwdDrop [:pick [/ip firewall filter find where chain=forward and action=drop] 0]
@@ -1041,60 +1132,60 @@
 # LAN -> veth traffic and the panel would be unreachable. One accept above the
 # first drop fixes that without opening anything else (the container's own
 # filter rules decide what it may reach). Manual mode owns its own forward chain.
-:if ($MikScope != "manual" and [:len [/ip firewall filter find where comment="mik: forward to container"]] = 0) do={
+:if ($MikScope != "manual" and [:len [/ip firewall filter find where comment="v2raymik: forward to container"]] = 0) do={
   :if ([:len $firstFwdDrop] > 0) do={
     /ip firewall filter add chain=forward out-interface=$MikVeth \
       connection-state=new,established,related action=accept \
-      comment="mik: forward to container" place-before=$firstFwdDrop
+      comment="v2raymik: forward to container" place-before=$firstFwdDrop
   } else={
     /ip firewall filter add chain=forward out-interface=$MikVeth \
       connection-state=new,established,related action=accept \
-      comment="mik: forward to container"
+      comment="v2raymik: forward to container"
   }
 }
-:if ([:len [/ip firewall filter find where comment="mik: container replies (established)"]] = 0) do={
+:if ([:len [/ip firewall filter find where comment="v2raymik: container replies (established)"]] = 0) do={
   :if ([:len $firstFwdDrop] > 0) do={
     /ip firewall filter add chain=forward action=accept connection-state=established,related,untracked \
-      src-address=$MikSubnet comment="mik: container replies (established)" place-before=$firstFwdDrop
+      src-address=$MikSubnet comment="v2raymik: container replies (established)" place-before=$firstFwdDrop
   } else={
     /ip firewall filter add chain=forward action=accept connection-state=established,related,untracked \
-      src-address=$MikSubnet comment="mik: container replies (established)"
+      src-address=$MikSubnet comment="v2raymik: container replies (established)"
   }
 }
 
 # --- egress --------------------------------------------------------------------
 # No ports, no interface names: any public destination, only the private
-# ranges are refused (mik-private). The pair is rebuilt on every import —
+# ranges are refused (v2raymik-private). The pair is rebuilt on every import —
 # two rules, and the knob can change between imports. MikAllowContainerToLan
 # widens the accept to everything and then there is no deny rule: an accept
-# behind someone else's drop would be dead weight.
-:if ([:len [/ip firewall filter find where comment="mik: container egress"]] > 0) do={
-  /ip firewall filter remove [find where comment="mik: container egress"]
-}
-:if ([:len [/ip firewall filter find where comment="mik: container default deny"]] > 0) do={
-  /ip firewall filter remove [find where comment="mik: container default deny"]
+# behind someone else's drop would be dead weight. The pre-1.4.2 "mik: ..."
+# twins are removed too, so no stale accept survives next to the new pair.
+:foreach c in={"v2raymik: container egress";"v2raymik: container default deny";"mik: container egress";"mik: container default deny"} do={
+  :if ([:len [/ip firewall filter find where comment=$c]] > 0) do={
+    /ip firewall filter remove [find where comment=$c]
+  }
 }
 # the removals above may have taken the rule firstFwdDrop pointed at
 :set firstFwdDrop [:pick [/ip firewall filter find where chain=forward and action=drop] 0]
 :if ($MikAllowContainerToLan = true) do={
   :if ([:len $firstFwdDrop] > 0) do={
     /ip firewall filter add chain=forward action=accept src-address=$MikSubnet \
-      comment="mik: container egress" place-before=$firstFwdDrop
+      comment="v2raymik: container egress" place-before=$firstFwdDrop
   } else={
     /ip firewall filter add chain=forward action=accept src-address=$MikSubnet \
-      comment="mik: container egress"
+      comment="v2raymik: container egress"
   }
 } else={
   :if ([:len $firstFwdDrop] > 0) do={
     /ip firewall filter add chain=forward action=accept src-address=$MikSubnet \
-      dst-address-list=!mik-private comment="mik: container egress" place-before=$firstFwdDrop
+      dst-address-list=!v2raymik-private comment="v2raymik: container egress" place-before=$firstFwdDrop
   } else={
     /ip firewall filter add chain=forward action=accept src-address=$MikSubnet \
-      dst-address-list=!mik-private comment="mik: container egress"
+      dst-address-list=!v2raymik-private comment="v2raymik: container egress"
   }
-  :if ([:len [/ip firewall filter find where comment="mik: container default deny"]] = 0) do={
+  :if ([:len [/ip firewall filter find where comment="v2raymik: container default deny"]] = 0) do={
     /ip firewall filter add chain=forward action=drop src-address=$MikSubnet \
-      comment="mik: container default deny"
+      comment="v2raymik: container default deny"
   }
 }
 
@@ -1107,33 +1198,38 @@
 # transport — which leaves with the container's address as source and is
 # dropped upstream unless masqueraded. A typical router's whole-WAN
 # masquerade happens to cover it; the project does not rely on that.
-:if ([:len [/ip firewall nat find where comment="mik: masquerade to container"]] = 0) do={
+:if ([:len [/ip firewall nat find where comment="v2raymik: masquerade to container"]] = 0) do={
   /ip firewall nat add chain=srcnat action=masquerade out-interface=$MikVeth \
-    comment="mik: masquerade to container"
+    comment="v2raymik: masquerade to container"
 }
-:if ([:len [/ip firewall nat find where comment="mik: container egress"]] = 0) do={
+:if ([:len [/ip firewall nat find where comment="v2raymik: container egress"]] = 0) do={
   /ip firewall nat add chain=srcnat action=masquerade src-address=$MikSubnet \
-    comment="mik: container egress"
+    comment="v2raymik: container egress"
 }
 
 # --- admin page, private sources only ------------------------------------------
 # The container listens on $MikAdminPort; the router answers on
-# $MikAdminLanPort for a source in mik-private (RFC1918 + link-local), which
+# $MikAdminLanPort for a source in v2raymik-private (RFC1918 + link-local), which
 # is what "the LAN" means without naming an interface list. No password:
 # anyone on the LAN can use the panel. There is no second guard behind
-# src-address-list=mik-private — do not drop it.
+# src-address-list=v2raymik-private — do not drop it.
 # A ≤1.2.x rule guarded by in-interface-list=LAN is rebuilt: on a router
 # whose LAN list is empty or wrong, that guard is either absent or wrong.
-:if ([:len [/ip firewall nat find where comment="mik: admin ui" and src-address-list!="mik-private"]] > 0) do={
+# The pre-1.4.2 "mik: admin ui" rule is dropped for the same reason: its
+# src-address-list still points at the old mik-private list.
+:if ([:len [/ip firewall nat find where comment="mik: admin ui"]] > 0) do={
   /ip firewall nat remove [find where comment="mik: admin ui"]
 }
-:if ([:len [/ip firewall nat find where comment="mik: admin ui"]] = 0) do={
+:if ([:len [/ip firewall nat find where comment="v2raymik: admin ui" and src-address-list!="v2raymik-private"]] > 0) do={
+  /ip firewall nat remove [find where comment="v2raymik: admin ui"]
+}
+:if ([:len [/ip firewall nat find where comment="v2raymik: admin ui"]] = 0) do={
   /ip firewall nat add chain=dstnat action=dst-nat protocol=tcp \
-    dst-port=$MikAdminLanPort src-address-list=mik-private \
+    dst-port=$MikAdminLanPort src-address-list=v2raymik-private \
     to-addresses=$MikContainerIp to-ports=$MikAdminPort \
-    comment="mik: admin ui"
+    comment="v2raymik: admin ui"
 } else={
-  /ip firewall nat set [find where comment="mik: admin ui"] \
+  /ip firewall nat set [find where comment="v2raymik: admin ui"] \
     dst-port=$MikAdminLanPort to-ports=$MikAdminPort
 }
 
@@ -1168,7 +1264,7 @@
 # What to look at afterwards. The MTU is the one that fails quietly: pages load
 # and large downloads hang, which reads as "the tunnel is slow" and is not.
 :log info "v2raymik: verify 1 - the tunnel MTU must be 1400: /container shell $MikContainerName cmd=\"grep mtu /etc/sing-box/config.json\""
-:log info "v2raymik: verify 2 - the marked connections: /ip firewall connection print count-only where connection-mark=mik-conn"
+:log info "v2raymik: verify 2 - the marked connections: /ip firewall connection print count-only where connection-mark=v2raymik-conn"
 :log info "v2raymik: verify 3 - fasttrack only takes unmarked connections: /ip firewall filter print where comment=\"defconf: fasttrack\""
 :log info "v2raymik: verify 4 - connections opened before this import keep their old route; /ip firewall connection remove [find] clears them"
 }

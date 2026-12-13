@@ -38,8 +38,8 @@ your network filters that destination. Nothing in the router needs editing.
 | `:resolve <name>` returns `10.10.34.x` | router DNS is poisoned; the tunnel is fine | fix `/ip dns` or use DoH |
 | Small pages work, big downloads or speed tests stall at 0 | the tunnel MTU is 1500, or fasttrack is skipping mangle | the tunnel must be 1400, and fasttrack must take only unmarked connections — see "The container is healthy, big downloads hang" below |
 | Router's own traffic exits direct, LAN is tunnelled | no output mark rule | re-import `v2raymik.rsc`; it adds the output mark if none exists |
-| LAN is tunnelled but the router is not | router-originated traffic not masqueraded towards the veth | the install adds `masquerade out-interface=veth-mik`; check it exists |
-| Tunnel is up, engine logs `accepted`, nothing comes back | the container's own dial is not NAT'd | the install adds `masquerade src-address=$MikSubnet` (`mik: container egress`); check it exists — on routers without a whole-WAN masquerade the transport cannot dial without it |
+| LAN is tunnelled but the router is not | router-originated traffic not masqueraded towards the veth | the install adds `masquerade out-interface=veth-v2raymik`; check it exists |
+| Tunnel is up, engine logs `accepted`, nothing comes back | the container's own dial is not NAT'd | the install adds `masquerade src-address=$MikSubnet` (`v2raymik: container egress`); check it exists — on routers without a whole-WAN masquerade the transport cannot dial without it |
 | Wrong exit IP from a LAN client | the container subnet got marked | the "never mark the container" rule must sit first and have counters |
 | DDNS name points at the exit | `/ip cloud` publishes the exit, by design — the tunnel carries everything, including `cloud.mikrotik.com` | if you need the router reachable under that name from outside, move that traffic out by hand, or accept it; there is no exemption anymore |
 | `filesystem not mounted` from `/container` | `tmpdir` or `root-dir` points at a missing disk | the import detects the disk (a partitioned stick mounts as `usb2-part1`); the MikDisk validation error lists every mount that exists — pick one of those or unset the global and re-import |
@@ -51,7 +51,7 @@ your network filters that destination. Nothing in the router needs editing.
 
 ```
 /container/print where name="v2raymik"                   # running, healthy
-/ip route print where routing-table=mik-tunnel           # "mik: tunnel" is active (A flag)
+/ip route print where routing-table=v2raymik-tunnel           # "v2raymik: tunnel" is active (A flag)
 /ip firewall mangle print stats where comment~"mik"      # counters moving
 /container/shell [find where name="v2raymik"] cmd="ip route"
 /tool fetch url="https://1.1.1.1/cdn-cgi/trace" output=user   # ip=… is the exit
@@ -61,7 +61,7 @@ Inside the container:
 
 ```
 ip route get 1.1.1.1        # must say dev tun0
-ip route get <endpoint-ip>  # must say via 172.17.0.1 dev veth-mik
+ip route get <endpoint-ip>  # must say via 172.17.0.1 dev veth-v2raymik
 ip -4 addr show dev tun0    # 198.18.0.1
 ```
 
@@ -96,7 +96,7 @@ Then check that fasttrack is not taking connections out of the tunnel:
 ```
 
 The rule must show `connection-mark=no-mark` and
-`/ip firewall connection print count-only where connection-mark=mik-conn` must
+`/ip firewall connection print count-only where connection-mark=v2raymik-conn` must
 be above zero while clients are active. Connections opened *before* the import
 keep their old route until they close; `/ip firewall connection remove [find]`
 clears them.
@@ -136,15 +136,15 @@ opened before the switch keep their old route until you clear them with
 ## A client's DNS is still answered by the router
 
 In `lan` and `list`, port-53 queries to the router are redirected into the
-tunnel. Check that the client's source is in `mik-private` (or `mik-clients`
-for `list`), that both `mik: dns to tunnel` dstnat rules are enabled, and that
+tunnel. Check that the client's source is in `v2raymik-private` (or `v2raymik-clients`
+for `list`), that both `v2raymik: dns to tunnel` dstnat rules are enabled, and that
 no earlier dstnat rule catches port 53 first. Querying an external resolver
 directly goes through the generic mark rule instead; DoH/DoT is not redirected.
 
 ## The panel is unreachable on a strict firewall
 
-Scopes `all`, `lan` and `list` add `mik: forward to container`, an accept for
-`out-interface=veth-mik` above the first forward drop. If your forward chain
+Scopes `all`, `lan` and `list` add `v2raymik: forward to container`, an accept for
+`out-interface=veth-v2raymik` above the first forward drop. If your forward chain
 drops before that rule, move it up or add your own accept. `manual` mode adds
 no filter rules for you.
 
@@ -159,7 +159,7 @@ Use Winbox over MAC (`/tool mac-server` is usually still enabled) or the
 serial console, then:
 
 ```
-/ip route remove [find where comment="mik: tunnel"]
+/ip route remove [find where comment="v2raymik: tunnel"]
 ```
 
 or uninstall entirely:

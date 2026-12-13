@@ -29,7 +29,7 @@ The old `/usb2/xray-gw` and `/usb2/xray-data` directories are not touched.
   is dropped (fail-closed).
 - The LAN panel has no password — anyone on the LAN can switch the node.
 - `MikTable`, `MikRefreshRouterDirect` are gone (table name is fixed:
-  `mik-tunnel`).
+  `v2raymik-tunnel`).
 - The auto-route scheduler and `cgi-bin/health` are gone.
 - `ADMIN_PASSWORD` / `MikAdminPassword` are gone; sessions, cookies and the
   login page are gone.

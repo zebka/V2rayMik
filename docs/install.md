@@ -42,7 +42,7 @@ it in the same terminal session **before** the import:
 | --- | --- | --- | --- |
 | `all` | every non-local, non-private destination, from LAN and router | marked (1.3.x behaviour) | changed |
 | `lan` | every RFC1918 LAN client, except the container | untouched — Winbox, SSH, WireGuard stay direct | untouched |
-| `list` | only the IPs in address-list `mik-clients` | untouched | untouched |
+| `list` | only the IPs in address-list `v2raymik-clients` | untouched | untouched |
 | `manual` | nothing automatically — you write the mangle rules | untouched | untouched |
 
 `lan` and `list` redirect UDP/TCP port 53 from their selected clients to
@@ -69,9 +69,9 @@ re-import. Entries you add there are never removed by this installer:
 
 `MikTouchDns` overrides the DNS default. It is `true` only in `all`; forcing it
 to `true` in another scope changes DNS for the whole router and logs a warning.
-`manual` installs only the container, veth, `mik-tunnel` table/routes, container
+`manual` installs only the container, veth, `v2raymik-tunnel` table/routes, container
 NAT/isolation and the `:8081` panel — no mangle rules, no FastTrack change and
-no `/ip dns` change. Point your own rules at `new-routing-mark=mik-tunnel`.
+no `/ip dns` change. Point your own rules at `new-routing-mark=v2raymik-tunnel`.
 
 Switching scope keeps the running container and the chosen node. Connections
 opened before the change keep their old route until they close; clear them with

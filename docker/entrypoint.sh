@@ -278,7 +278,7 @@ install_routes() {
   # even when the active node is dead. That has to be scoped to traffic the
   # container itself originates — a plain `/32` bypass also captures packets
   # forwarded *from the router*, which then bounce back out of the veth and loop
-  # (measured: an `ip route get` for the bypass address said `dev veth-mik` on
+  # (measured: an `ip route get` for the bypass address said `dev veth-v2raymik` on
   # the router, and every fetch to 1.1.1.1 timed out).
   cip=$(ip -4 addr show dev "$ETH" 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n 1)
   if [ -n "$cip" ] && [ -n "$GW" ]; then

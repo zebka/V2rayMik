@@ -28,7 +28,7 @@ assignees: ""
 ## Relevant config
 
 ```
-/ip route print where routing-table=mik-tunnel
+/ip route print where routing-table=v2raymik-tunnel
 /ip firewall filter print where comment~"mik"
 /container/print
 ```

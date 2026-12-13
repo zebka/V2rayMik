@@ -13,9 +13,9 @@ assert_eq "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "3" "exactly three route
 
 # the endpoint bypass must go via the gateway: `dev eth0` alone makes an
 # off-subnet host on-link and the container ARPs for nothing
-out=$(plan_routes 203.0.113.9 tun0 veth-mik 172.17.0.1)
+out=$(plan_routes 203.0.113.9 tun0 veth-v2raymik 172.17.0.1)
 assert_eq "$(printf '%s\n' "$out" | sed -n 1p)" \
-  "ip route replace 203.0.113.9/32 via 172.17.0.1 dev veth-mik" "route via gateway"
+  "ip route replace 203.0.113.9/32 via 172.17.0.1 dev veth-v2raymik" "route via gateway"
 
 # the container's NIC is named after the veth, not eth0
 mkdir -p /tmp/fakeip
@@ -25,12 +25,12 @@ cat > /tmp/fakeip/ip <<'EOF'
 # detect_egress on the router
 echo "0.0.0.0/1 dev tun0 scope link"
 echo "default via 172.17.0.1 dev tun0"
-echo "default via 172.17.0.1 dev veth-mik"
+echo "default via 172.17.0.1 dev veth-v2raymik"
 echo "198.18.0.0/15 dev tun0 scope link"
 EOF
 chmod +x /tmp/fakeip/ip
 out=$(PATH=/tmp/fakeip:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; detect_egress')
-assert_eq "$out" "veth-mik" "egress skips tun0"
+assert_eq "$out" "veth-v2raymik" "egress skips tun0"
 out=$(PATH=/tmp/fakeip:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; detect_gateway')
 assert_eq "$out" "172.17.0.1" "gateway detected from the default route"
 
@@ -41,8 +41,8 @@ mkdir -p /tmp/fakeadmin
 cat > /tmp/fakeadmin/ip <<'EOF'
 #!/bin/sh
 case "$*" in
-  "route show"*) echo "0.0.0.0/1 dev tun0 scope link"; echo "default via 172.17.0.1 dev veth-mik" ;;
-  "-4 addr show dev veth-mik") echo "    inet 172.17.0.2/24 scope global veth-mik" ;;
+  "route show"*) echo "0.0.0.0/1 dev tun0 scope link"; echo "default via 172.17.0.1 dev veth-v2raymik" ;;
+  "-4 addr show dev veth-v2raymik") echo "    inet 172.17.0.2/24 scope global veth-v2raymik" ;;
 esac
 EOF
 chmod +x /tmp/fakeadmin/ip
@@ -56,7 +56,7 @@ exit 0
 EOF
 chmod +x /tmp/fakeadmin/curl
 out=$(PATH=/tmp/fakeadmin:$PATH sh -c '. ${APP_DIR:-/app}/lib/links.sh; . ${APP_DIR:-/app}/lib/routes.sh; admin_fetch_args')
-assert_eq "$out" "--interface 172.17.0.2 --dns-interface veth-mik --dns-servers 1.1.1.1" \
+assert_eq "$out" "--interface 172.17.0.2 --dns-interface veth-v2raymik --dns-servers 1.1.1.1" \
   "admin fetch binds the direct egress"
 
 # The Debian armv5 libcurl uses the threaded resolver: it lists --dns-interface

@@ -92,12 +92,12 @@ done < "$f"
 # Invariants the design stands on. If one of these goes, the device misroutes.
 need() { grep -qF "$1" "$f" || err "$f: missing invariant: $1"; }
 need 'dst-address-type=!local'                # everything, not a list
-need 'mik: never mark the container'         # the transport must not carry itself
-need 'mik: masquerade to container'          # the container sees only the veth peer
-need 'mik: container default deny'           # the container is default-deny
-need 'mik: MSS clamp (router output)'        # router-originated traffic needs it
-need 'src-address-list=mik-private'          # the panel stays on private sources
-need 'dst-address-list=!mik-private'         # the container stays out of private space
+need 'v2raymik: never mark the container'         # the transport must not carry itself
+need 'v2raymik: masquerade to container'          # the container sees only the veth peer
+need 'v2raymik: container default deny'           # the container is default-deny
+need 'v2raymik: MSS clamp (router output)'        # router-originated traffic needs it
+need 'src-address-list=v2raymik-private'          # the panel stays on private sources
+need 'dst-address-list=!v2raymik-private'         # the container stays out of private space
 
 # The four scopes and the objects that make them safe.
 need ':global MikScope "all"'                # backward-compatible default
@@ -114,11 +114,11 @@ need '# --- scope: all ---'
 need '# --- scope: lan ---'
 need '# --- scope: list ---'
 need '# --- scope: manual ---'
-need 'src-address-list=mik-clients'          # list mode has its own source set
+need 'src-address-list=v2raymik-clients'          # list mode has its own source set
 need 'dst-address-type=local'                # DNS to the router is local at mangle time
 need 'in-interface=("!" . $MikVeth)'         # the container must not hit the DNS redirect
-need 'mik: dns to tunnel'                    # the DNS redirect and its marks
-need 'mik: forward to container'             # strict forward chains need the accept
+need 'v2raymik: dns to tunnel'                    # the DNS redirect and its marks
+need 'v2raymik: forward to container'             # strict forward chains need the accept
 need '/ip firewall filter set $fasttrack !connection-mark'
 need '/ip firewall filter set $fasttrack !src-address-list'
 need '/system script environment remove [find where name="MikFasttrackSaved"]'  # uninstall clears saved originals

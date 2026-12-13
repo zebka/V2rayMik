@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![فارسی](https://img.shields.io/badge/readme-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-0a7)](README.fa.md)
 
-![Packet flow: LAN device → RouterOS → v2raymik container → your node → Internet, with selected traffic sent to the fail-closed mik-tunnel table](docs/images/overview.jpg)
+![Packet flow: LAN device → RouterOS → v2raymik container → your node → Internet, with selected traffic sent to the fail-closed v2raymik-tunnel table](docs/images/overview.jpg)
 
 ## Quick Install
 
@@ -26,7 +26,7 @@ Requires RouterOS 7.24+ with the **container** package, an external disk, and a 
 | Scope | Tunneled traffic | Router management |
 | --- | --- | --- |
 | `lan` (recommended) | all private LAN clients, with DNS redirected into the tunnel | stays on the main table |
-| `list` | only the IPs in `mik-clients` (editable live in Winbox) | stays on the main table |
+| `list` | only the IPs in `v2raymik-clients` (editable live in Winbox) | stays on the main table |
 | `all` | LAN and router output, the 1.3.x default | tunneled |
 | `manual` | nothing automatically, you write your own rules | untouched |
 

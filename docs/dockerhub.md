@@ -42,7 +42,7 @@ live in **one** file in the repository.
    /import file-name=v2raymik.rsc
    ```
 
-   It creates everything (veth, mounts, container, table `mik-tunnel`, mangle,
+   It creates everything (veth, mounts, container, table `v2raymik-tunnel`, mangle,
    firewall, dst-nat). Re-importing is how upgrades work; defaults can be
    overridden in the same session before the import (`MikDisk`, `MikImage`,
    `MikImageFallback`, `MikRegistryUrl`, `MikTunMtu`, …). There are no interface
