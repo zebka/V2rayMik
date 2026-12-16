@@ -53,7 +53,7 @@ live in **one** file in the repository.
    describe. To take the Docker Hub copy of the same release, name it:
 
    ```
-   :global MikImage "azebka/v2raymik:1.3.26"
+   :global MikImage "azebka/v2raymik:1.4.2"
    /import file-name=v2raymik.rsc
    ```
 

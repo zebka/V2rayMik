@@ -80,7 +80,7 @@ opened before the change keep their old route until they close; clear them with
 To pin a fixed release instead of `main`, point the URL at a tag:
 
 ```rsc
-/tool fetch url="https://raw.githubusercontent.com/zebka/V2rayMik/v1.3.26/router/v2raymik.rsc" dst-path=v2raymik.rsc; /import file-name=v2raymik.rsc
+/tool fetch url="https://raw.githubusercontent.com/zebka/V2rayMik/v1.4.2/router/v2raymik.rsc" dst-path=v2raymik.rsc; /import file-name=v2raymik.rsc
 ```
 
 If the router cannot reach GitHub, download `router/v2raymik.rsc` from the
@@ -96,7 +96,7 @@ Multi-arch, on GitHub Container Registry and on Docker Hub:
 
 ```sh
 docker pull ghcr.io/zebka/v2raymik:latest   # newest release
-docker pull ghcr.io/zebka/v2raymik:1.3.26   # pin repo + image together
+docker pull ghcr.io/zebka/v2raymik:1.4.2   # pin repo + image together
 docker pull azebka/v2raymik:latest          # the same release on Docker Hub
 ```
 
@@ -105,7 +105,7 @@ the `VERSION` file and the newest release here. Commits on `main` are tested in
 CI but no image is published from them.
 The import pins the tag to its own version: it pulls
 `ghcr.io/zebka/v2raymik:<version>`, where `<version>` is the value in `VERSION`
-(1.3.26 for this release), so a router never runs a container the repository
+(1.4.2 for this release), so a router never runs a container the repository
 does not describe.
 
 In Iran the official registry is often unreachable. On a fresh install the
@@ -122,7 +122,7 @@ before the import. A mirror needs **both** the registry and the image name:
 
 ```rsc
 :global MikRegistryUrl "https://docker.arvancloud.ir"
-:global MikImage "azebka/v2raymik:1.3.26"
+:global MikImage "azebka/v2raymik:1.4.2"
 :global MikRegistryFallback ""
 /import file-name=v2raymik.rsc
 ```
