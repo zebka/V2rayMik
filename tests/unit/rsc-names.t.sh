@@ -26,6 +26,16 @@ assert_eq "$(has 'name="mik-tunnel"')" "yes" "uninstall/migrate knows the old ta
 assert_eq "$(has 'comment="mik: tunnel"')" "yes" "uninstall/migrate knows the old route tag"
 assert_eq "$(has 'list="MOUNT_MIK_DATA"')" "yes" "uninstall/migrate knows the old mount list"
 
+# A rename must not strand the container: it is repointed at the new mount
+# list and veth before the old ones are removed.
+assert_eq "$(has 'mountlists=MOUNT_V2RAYMIK_DATA')" "yes" "the mount migration repoints the container"
+assert_eq "$(has 'interface="veth-v2raymik"')" "yes" "the veth migration repoints the container"
+assert_eq "$(has '"mik: masquerade to container"')" "yes" "install migration drops the old NAT comments"
+setmount=$(grep -nF 'mountlists=MOUNT_V2RAYMIK_DATA' "$rsc" | head -1 | cut -d: -f1)
+rmmount=$(grep -nF 'remove [find where list="MOUNT_MIK_DATA"' "$rsc" | head -1 | cut -d: -f1)
+[ -n "$rmmount" ] && [ "$setmount" -lt "$rmmount" ] || \
+  fail "the container must point at the new mount list before the old mount is removed"
+
 # A rename must not strand the container without its /data mount.
 mount=$(grep -nF 'list="MOUNT_MIK_DATA"' "$rsc" | head -1 | cut -d: -f1)
 newmount=$(grep -nF 'list=MOUNT_V2RAYMIK_DATA' "$rsc" | head -1 | cut -d: -f1)

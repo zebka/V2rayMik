@@ -17,10 +17,13 @@
   migrates the names in place: the old table routes move to
   `v2raymik-tunnel`, user entries in `mik-clients` are folded into
   `v2raymik-clients`, the old mount list is folded into
-  `MOUNT_V2RAYMIK_DATA`, and the rebuilt rules carry the new comments.
+  `MOUNT_V2RAYMIK_DATA`, the container is repointed at the new mount list
+  and `veth-v2raymik` (two short stops, about 3 s), the old `mik:` rules,
+  lists, veth and tmp dir are removed, and the rebuilt rules carry the new
+  comments. The container keeps its root-dir, `/data` and chosen node.
   `MikMode "uninstall"` removes both the new and the old names. If you
-  renamed the objects by hand (a custom `$MikVeth`, container name or
-  your own rules pointing at `mik-tunnel` / `mik-private`), update those
+  changed the objects by hand (a custom `$MikVeth`, container name or your
+  own rules pointing at `mik-tunnel` / `mik-private`), update those
   references to the `v2raymik-*` names after the re-import.
 
 ## 1.4.1 - 2026-12-12

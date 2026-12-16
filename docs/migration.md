@@ -40,3 +40,24 @@ The old `/usb2/xray-gw` and `/usb2/xray-data` directories are not touched.
   kept. Existing connections keep their old route until closed.
 
 The full list of changes is in `CHANGELOG.md`.
+
+## Renamed objects (pre-1.4.2 -> 1.4.2)
+
+Every RouterOS object this project creates now carries the full project name:
+
+| Before | After |
+|---|---|
+| comments `mik: ...` | `v2raymik: ...` |
+| routing table `mik-tunnel` | `v2raymik-tunnel` |
+| lists `mik-private`, `mik-clients` | `v2raymik-private`, `v2raymik-clients` |
+| connection mark `mik-conn` | `v2raymik-conn` |
+| mount list `MOUNT_MIK_DATA` | `MOUNT_V2RAYMIK_DATA` |
+| tmp dir `<disk>/tmp` | `<disk>/v2raymik-tmp` |
+| default veth `veth-mik` | `veth-v2raymik` |
+
+Re-importing the 1.4.2 `router/v2raymik.rsc` (with the same `:global` block
+as before) migrates a 1.4.1 install in place: the container is repointed at
+the new mount list and veth (two short stops, ~3 s), the old routes, lists,
+rules, veth and tmp dir are removed, and the container keeps its root-dir,
+`/data` and chosen node. A custom `$MikVeth` set by hand is left alone.
+`MikMode "uninstall"` removes both the new and the old names.

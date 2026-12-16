@@ -345,11 +345,13 @@
   }
 
   # --- veth and legacy bridge -----------------------------------------------
-  :if ([:len [/interface bridge port find where interface=$MikVeth]] > 0) do={
-    /interface bridge port remove [find where interface=$MikVeth]
-  }
-  :if ([:len [/ip address find where interface=$MikVeth]] > 0) do={
-    /ip address remove [find where interface=$MikVeth]
+  :foreach v in={$MikVeth;"veth-mik"} do={
+    :if ([:len [/interface bridge port find where interface=$v]] > 0) do={
+      /interface bridge port remove [find where interface=$v]
+    }
+    :if ([:len [/ip address find where interface=$v]] > 0) do={
+      /ip address remove [find where interface=$v]
+    }
   }
   :if ([:len [/interface bridge find where name=$MikBridge]] > 0) do={
     # only the bridge this project created; a pre-existing one is left alone
@@ -359,20 +361,22 @@
       :log warning ("v2raymik: bridge " . $MikBridge . " was not created by this project; left in place")
     }
   }
-  :if ([:len [/interface veth find where name=$MikVeth]] > 0) do={
-    # Removing the container does not always release the veth immediately:
-    # measured on CHR 7.25.2, the remove kept answering "in use by container"
-    # (even disabled, with no container left) until a reboot. Retry a while,
-    # then warn and continue — aborting here would skip the DNS restore and
-    # the MikMode reset below, which matter more than a leftover veth.
-    :local vethRemoved false
-    :for i from=1 to=20 do={
-      :if ($vethRemoved = false) do={
-        :do { /interface veth remove [find where name=$MikVeth]; :set vethRemoved true } on-error={ :delay 1s }
+  :foreach v in={$MikVeth;"veth-mik"} do={
+    :if ([:len [/interface veth find where name=$v]] > 0) do={
+      # Removing the container does not always release the veth immediately:
+      # measured on CHR 7.25.2, the remove kept answering "in use by container"
+      # (even disabled, with no container left) until a reboot. Retry a while,
+      # then warn and continue — aborting here would skip the DNS restore and
+      # the MikMode reset below, which matter more than a leftover veth.
+      :local vethRemoved false
+      :for i from=1 to=20 do={
+        :if ($vethRemoved = false) do={
+          :do { /interface veth remove [find where name=$v]; :set vethRemoved true } on-error={ :delay 1s }
+        }
       }
-    }
-    :if ($vethRemoved = false) do={
-      :log warning ("v2raymik: could not remove veth " . $MikVeth . " (still in use by a container?); reboot the router and remove it by hand if it stays")
+      :if ($vethRemoved = false) do={
+        :log warning ("v2raymik: could not remove veth " . $v . " (still in use by a container?); reboot the router and remove it by hand if it stays")
+      }
     }
   }
 
@@ -433,12 +437,12 @@
     /ip firewall mangle remove [find where comment=$c]
   }
 }
-:foreach c in={"v2raymik: dns to tunnel (udp)";"v2raymik: dns to tunnel (tcp)";"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)"} do={
+:foreach c in={"v2raymik: dns to tunnel (udp)";"v2raymik: dns to tunnel (tcp)";"v2raymik: masquerade to container";"v2raymik: container egress";"v2raymik: admin ui";"v2raymik: LAN to container";"v2raymik: router to container masq";"mik: dns to tunnel (udp)";"mik: dns to tunnel (tcp)";"mik: masquerade to container";"mik: container egress";"mik: admin ui";"mik: LAN to container";"mik: router to container masq"} do={
   :if ([:len [/ip firewall nat find where comment=$c]] > 0) do={
     /ip firewall nat remove [find where comment=$c]
   }
 }
-:foreach c in={"v2raymik: forward to container";"mik: forward to container"} do={
+:foreach c in={"v2raymik: forward to container";"v2raymik: container replies (established)";"v2raymik: container default deny";"v2raymik: container egress";"mik: forward to container";"mik: container replies (established)";"mik: container default deny";"mik: container egress"} do={
   :if ([:len [/ip firewall filter find where comment=$c]] > 0) do={
     /ip firewall filter remove [find where comment=$c]
   }
@@ -482,14 +486,16 @@
 }
 
 # --- storage ---------------------------------------------------------------
-:local oldTmpDir ($pfx . "tmp")
-:if ([:len $oldTmpDir] > 0 and $oldTmpDir != $tmpDir and [:len [/file find where name=$oldTmpDir]] > 0) do={
-  :do { /file remove [find where name=$oldTmpDir] } on-error={ :log warning "v2raymik: could not remove the old tmp dir; remove it by hand if it stays" }
-}
 :if ([:len [/file find where name=$tmpDir]] = 0) do={
   /file add name=$tmpDir type=directory
 }
 /container/config/set tmpdir=$tmpDir registry-url=$MikRegistryUrl
+# Pre-1.4.2 installs used "<disk>/tmp" as the tmp dir. Drop it once the new
+# tmp dir is in use, so no stale directory is left behind.
+:local oldTmpDir ($pfx . "tmp")
+:if ([:len $oldTmpDir] > 0 and $oldTmpDir != $tmpDir and [:len [/file find where name=$oldTmpDir]] > 0) do={
+  :do { /file remove [find where name=$oldTmpDir] } on-error={ :log warning "v2raymik: could not remove the old tmp dir; remove it by hand if it stays" }
+}
 
 # The panel's state (subscription, chosen node) lives outside the container's
 # root-dir, because `/container/repull` wipes that directory on every update.
@@ -509,19 +515,92 @@
   }
 }
 # Pre-1.4.2 installs name the mount list MOUNT_MIK_DATA. Fold it into the new
-# list name and drop the old one, so the container keeps its /data mount.
+# list name and repoint the container before dropping the old mount, so the
+# container never loses its /data mount (the chosen node and subscription live
+# there). RouterOS refuses a mountlists change on a running container, so the
+# container is stopped for that one property change and started again.
 :if ([:len [/container mounts find where list="MOUNT_MIK_DATA" and dst="/data"]] > 0) do={
   :local oldMountSrc [/container mounts get [find where list="MOUNT_MIK_DATA" and dst="/data"] src]
   :if ([:len [/container mounts find where list="MOUNT_V2RAYMIK_DATA" and dst="/data"]] = 0) do={
     :do { /container mounts add list=MOUNT_V2RAYMIK_DATA src=$oldMountSrc dst=/data } on-error={}
   }
-  :do { /container mounts remove [find where list="MOUNT_MIK_DATA" and dst="/data"] } on-error={}
+  :local ctr [:pick [/container find where name=$MikContainerName] 0]
+  :if ([:len $ctr] > 0) do={
+    :if ([/container get $ctr mountlists] != "MOUNT_V2RAYMIK_DATA") do={
+      :local stoppedBefore ([:len [/container find where name=$MikContainerName and stopped]] > 0)
+      :do {
+        /container set $ctr mountlists=MOUNT_V2RAYMIK_DATA
+      } on-error={
+        :if ($stoppedBefore = false) do={
+          :do { /container stop $ctr } on-error={}
+          :local tries 0
+          :while ($tries < 30 and [:len [/container find where name=$MikContainerName and stopped]] = 0) do={
+            :delay 1s
+            :set tries ($tries + 1)
+          }
+        }
+        :do { /container set $ctr mountlists=MOUNT_V2RAYMIK_DATA } on-error={}
+        :delay 1s
+        :if ($stoppedBefore = false) do={
+          :do { /container start $ctr } on-error={}
+        }
+      }
+    }
+  }
+  # Drop the old mount only once no container references it anymore.
+  :if ([:len [/container find where name=$MikContainerName and mountlists="MOUNT_MIK_DATA"]] = 0) do={
+    :do { /container mounts remove [find where list="MOUNT_MIK_DATA" and dst="/data"] } on-error={}
+  }
 }
 
 # --- veth -------------------------------------------------------------------
 # The address goes on the veth itself, with no bridge in between. Measured on
 # RouterOS 7.25.1: with the veth in a bridge, the router could ARP the
 # container but never delivered a packet to it. Direct on the veth, it works.
+#
+# Pre-1.4.2 installs called the default veth "veth-mik" (and kept that name in
+# the MikVeth global). Move the container onto "veth-v2raymik" and drop the old
+# veth, so a re-import finishes the rename in place. A custom MikVeth set by
+# the user is left alone.
+:local vethMigrated false
+:local vethNeedsStart false
+# A pre-1.4.2 install keeps "veth-mik", either from the persisted MikVeth
+# global or, after a reboot (globals do not survive one), as the leftover
+# interface while MikVeth defaults to the new name again. In both cases the
+# default moves to "veth-v2raymik". A custom MikVeth set by the user stays.
+:if ($MikVeth = "veth-mik") do={ :global MikVeth "veth-v2raymik" }
+:if ($MikVeth = "veth-v2raymik" and [:len [/interface veth find where name="veth-mik"]] > 0 \
+     and [:len [/interface veth find where name="veth-v2raymik"]] = 0) do={
+  :local ctr [:pick [/container find where name=$MikContainerName] 0]
+  :local wasStopped true
+  :if ([:len $ctr] > 0) do={
+    :set wasStopped ([:len [/container find where name=$MikContainerName and stopped]] > 0)
+    :if ($wasStopped = false) do={
+      :do { /container stop $ctr } on-error={}
+      :local tries 0
+      :while ($tries < 30 and [:len [/container find where name=$MikContainerName and stopped]] = 0) do={
+        :delay 1s
+        :set tries ($tries + 1)
+      }
+    }
+  }
+  :do {
+    /interface veth add name="veth-v2raymik" address=($MikContainerIp . "/24") \
+      gateway=$MikGatewayIp comment="v2raymik: gateway"
+    :if ([:len $ctr] > 0) do={
+      :do { /container set $ctr interface="veth-v2raymik" } on-error={}
+    }
+    :if ([:len [/ip address find where interface="veth-mik"]] > 0) do={
+      /ip address remove [find where interface="veth-mik"]
+    }
+    :do { /interface veth remove [find where name="veth-mik"] } on-error={ :log warning "v2raymik: could not remove veth-mik; remove it by hand if it stays" }
+    :set vethMigrated true
+    :set vethNeedsStart ($wasStopped = false)
+  } on-error={ :log warning "v2raymik: could not migrate veth-mik to veth-v2raymik" }
+  :if ($vethMigrated = false and [:len $ctr] > 0 and $wasStopped = false) do={
+    :do { /container start $ctr } on-error={}
+  }
+}
 :if ([:len [/interface veth find where name=$MikVeth]] = 0) do={
   /interface veth add name=$MikVeth address=($MikContainerIp . "/24") \
     gateway=$MikGatewayIp comment="v2raymik: gateway"
@@ -532,6 +611,9 @@
   /ip address add address=($MikGatewayIp . "/24") interface=$MikVeth comment="v2raymik: gateway"
 } else={
   :do { /ip address set [find where interface=$MikVeth and address=($MikGatewayIp . "/24")] comment="v2raymik: gateway" } on-error={}
+}
+:if ($vethMigrated = true and $vethNeedsStart = true) do={
+  :do { /container start [/container find where name=$MikContainerName] } on-error={}
 }
 
 # --- container environment ---------------------------------------------------
